@@ -1,7 +1,7 @@
 import { GnoWallet } from '@gnolang/gno-js-client'
 import { TransactionEndpoint } from '@gnolang/tm2-js-client'
 import { Bip39, Random } from '@cosmjs/crypto'
-import { CHAIN_ID, REALM_PATH } from './config'
+import { CHAIN_ID, DEMO_MNEMONIC, REALM_PATH, TOP_UP } from './config'
 import { providerP } from './chain'
 
 export type Wallet = {
@@ -12,7 +12,7 @@ export type Wallet = {
 }
 
 const DEMO_KEY = 'rotara.demoMnemonic'
-const FEE = 1_000_000 // ugnot, paid to the network
+const FEE = 50_000 // ugnot, paid to the network
 
 type AdenaApi = {
   AddEstablish(name: string): Promise<unknown>
@@ -82,3 +82,23 @@ export async function connectDemo(): Promise<Wallet> {
   }
 }
 void CHAIN_ID
+
+export class DemoLowError extends Error {
+  constructor() {
+    super('demo-low')
+  }
+}
+
+// The shared demo account sends a little play money to a new test account.
+export async function topUpFromDemo(to: string): Promise<void> {
+  if (!DEMO_MNEMONIC) throw new DemoLowError()
+  const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
+  const p = await providerP
+  demo.connect(p)
+  const left = await p.getBalance(await demo.getAddress(), 'ugnot')
+  if (left < TOP_UP + 1_000_000) throw new DemoLowError()
+  await demo.transferFunds(to, new Map([['ugnot', TOP_UP]]), TransactionEndpoint.BROADCAST_TX_COMMIT, {
+    gas_wanted: 10_000_000n,
+    gas_fee: `${FEE}ugnot`,
+  })
+}

@@ -164,3 +164,4 @@ vite.config.ts.timestamp-*
 !.env.example
 node_modules/
 dist/
+!web/.env.production

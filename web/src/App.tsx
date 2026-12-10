@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { friendlyError, getBalance, gnot, listCircles, type Circle } from './chain'
 import { loadContacts, saveContact, displayName, type Contact } from './contacts'
-import { connectAdena, connectDemo, hasAdena, type Wallet } from './wallet'
+import { connectAdena, connectDemo, DemoLowError, hasAdena, topUpFromDemo, type Wallet } from './wallet'
 import { Avatar, ContactPrompt, Guide, Progress, Qr } from './ui'
 import { UGNOT } from './config'
 
@@ -94,7 +94,7 @@ export default function App() {
         <a href="#/" className="logo">Rotara</a>
         <span className="wallet">{gnot(balance)}</span>
       </header>
-      {wallet.kind === 'demo' && balance < UGNOT * 2 && <AddMoney address={wallet.address} />}
+      {wallet.kind === 'demo' && loaded && balance < UGNOT * 2 && <AddMoney address={wallet.address} onDone={refresh} />}
       <main>{screen}</main>
       {stranger && (
         <ContactPrompt addr={stranger} onSkip={() => updateContact(stranger, { asked: true })} onSave={(c) => updateContact(stranger, c)} />
@@ -124,13 +124,30 @@ function Welcome({ onWallet }: { onWallet: (w: Wallet) => void }) {
   )
 }
 
-function AddMoney({ address }: { address: string }) {
+function AddMoney({ address, onDone }: { address: string; onDone: () => void }) {
+  const [state, setState] = useState<'working' | 'low' | 'error'>('working')
+  const [tries, setTries] = useState(0)
+  useEffect(() => {
+    let live = true
+    setState('working')
+    topUpFromDemo(address)
+      .then(onDone)
+      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : 'error'))
+    return () => { live = false }
+  }, [address, tries]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className="card note">
-      <b>Add test money to start</b>
-      <p className="hint">Get free play money for this address at faucet.gno.land, then come back.</p>
-      <code>{address}</code>
-      <button className="btn small ghost" onClick={() => navigator.clipboard?.writeText(address)}>Copy</button>
+      {state === 'working' && <b>Getting you some play money…</b>}
+      {state === 'error' && <><b>We could not add play money yet.</b><button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button></>}
+      {state === 'low' && (
+        <>
+          <b>Our free play money is running low right now.</b>
+          <p className="hint">Please try again later, or get some yourself at faucet.gno.land using this address:</p>
+          <code>{address}</code>
+          <button className="btn small ghost" onClick={() => navigator.clipboard?.writeText(address)}>Copy</button>
+          <button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button>
+        </>
+      )}
     </section>
   )
 }
