@@ -15,7 +15,7 @@ Built for the Gnome Tavern hackathon (Gno.land, DoraHacks).
 
 Open the web app and tap **Try with a test account**. You get a throwaway account with 10 play-GNOT. Start a circle, send the invite link (or QR code) to two other browsers, and each person taps **Pay my share**. When the third share arrives, the pot goes to whoever's turn it is, automatically.
 
-Circle `0` on the realm is a finished-round test run: three people, 1 GNOT each.
+Circle `0` on the realm is my test run: three people, 1 GNOT each, round 1 already paid out.
 
 ## How it works
 

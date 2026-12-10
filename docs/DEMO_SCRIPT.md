@@ -9,9 +9,8 @@
 | 0:35 | A: **Start a circle**, name "Family", 1 GNOT, 3 people, **Create circle** | "I start a circle: three people, one GNOT each. The pot will be three." |
 | 0:55 | Circle screen: invite link and QR code | "To invite friends I share this link, or they scan this code. Nobody types an address." |
 | 1:05 | Window B opens the link, test account, **Join this circle**. Same for C. | "My friends open the link and join." Show the tiles filling in on A. The "Add a name and photo?" prompt appears on A: type "Maya" and save. "Names and photos stay on my phone only. The chain never sees them." |
-| 1:35 | A taps **Pay my share**, big button, then B, then C | "Now everyone pays their share. One tap." Show the progress bar: 1 of 3, 2 of 3, 3 of 3 paid. |
+| 1:35 | A taps **Pay my share**, big button, then B, then C | "Now everyone pays their share. One tap." Show the progress bar: 1 of 3, 2 of 3, 3 of 3 paid. After A pays, point at A's screen: "You paid this round" and the Pay button says "You already paid". Say: "I can't pay twice in the same round." |
 | 2:00 | After the third payment: A's balance jumps, screen shows round 2, crown moves | "The moment the last share arrives, the pot goes to whoever's turn it is, with no one pressing anything. I got 3 GNOT. The crown moves to the next person." |
-| 2:15 | Try to pay again from A (use the Pay screen) | "If I try to pay twice in the same round, it is refused." Show: "You already paid this round." |
 | 2:25 | Realm page in the 4th tab (`…/rotara:N`) | "It is all live on the Gno testnet. This public page shows who paid, whose turn it is, and the round. Anyone can check it." |
 | 2:40 | Rotara logo / repo link | "Rotara: a savings circle with no one to trust. Code and live demo are in the README. Thank you." |
 
