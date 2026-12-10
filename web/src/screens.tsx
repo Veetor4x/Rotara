@@ -44,8 +44,8 @@ function layout(view: View, n: number, W: number, H: number) {
   return { pos, h }
 }
 
-export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView }:
-  { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; view: View; setView: (v: View) => void } & Common) {
+export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView, onHelp }:
+  { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; onHelp: () => void; view: View; setView: (v: View) => void } & Common) {
   const mineAll = circles.filter((c) => c.members.some((m) => m.addr === me))
   // Swiping the front card sends it to the back of the pile (own implementation in the style of React Bits' Stack).
   const [spin, setSpin] = useState(0)
@@ -65,6 +65,7 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
     <>
       <Header title="Circles" right={
         <div className="vs">
+          <button className="roundbtn helpbtn" aria-label="What is Rotara?" onClick={onHelp} style={{ marginRight: 8 }}>?</button>
           <button className="roundbtn dark" aria-label="Change view" onClick={() => setMenu(!menu)}>{Icons[view]}</button>
           {menu && (<>
             <div className="vs-back" onClick={() => setMenu(false)} />

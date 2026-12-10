@@ -6,6 +6,7 @@ import { connectDemo, DemoLowError, topUpFromDemo, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
 import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
 import { UGNOT } from './config'
+import { Intro } from './intro'
 import { CircleScreen, go, Home, JoinScreen, NewScreen, PayScreen, PayoutMoment, Welcome, type View } from './screens'
 
 const useHash = () => {
@@ -35,6 +36,9 @@ export default function App() {
   const seen = useRef<Record<number, { round: number; done: boolean }> | null>(null)
 
   useEffect(() => installClickSpark(), [])
+  const [intro, setIntro] = useState(!localStorage.getItem('rotara.introDone'))
+  const closeIntro = () => { localStorage.setItem('rotara.introDone', '1'); setIntro(false) }
+  const introEl = <AnimatePresence>{intro && <Intro key="intro" onClose={closeIntro} />}</AnimatePresence>
   const setView = (v: View) => { localStorage.setItem('rotara.view', v); setViewState(v) }
 
   useEffect(() => {
@@ -108,7 +112,7 @@ export default function App() {
   }, [circle, me, contacts, route])
   const updateContact = (addr: string, c: Contact) => setContacts(saveContact(addr, c))
 
-  if (!wallet) return <MotionConfig reducedMotion="user"><Welcome onWallet={setWallet} /></MotionConfig>
+  if (!wallet) return <MotionConfig reducedMotion="user"><Welcome onWallet={setWallet} />{introEl}</MotionConfig>
 
   const common = { me, contacts }
   let screen
@@ -119,7 +123,7 @@ export default function App() {
   else if (route[0] === 'join' && circle) screen = <JoinScreen {...{ circle, busy, act, wallet, ...common }} />
   else if (route[0] === 'c' || route[0] === 'pay' || route[0] === 'join')
     screen = <section className="panel center"><h2>We could not find that circle</h2><button className="btn" onClick={() => go('#/')}>Back to my circles</button></section>
-  else screen = <Home {...{ circles, loaded, guideOff, view, setView, ...common }} closeGuide={() => { localStorage.setItem('rotara.guideDone', '1'); setGuideOff(true) }} />
+  else screen = <Home {...{ circles, loaded, guideOff, view, setView, ...common }} onHelp={() => setIntro(true)} closeGuide={() => { localStorage.setItem('rotara.guideDone', '1'); setGuideOff(true) }} />
 
   const onNew = route[0] === 'new'
   const showDock = route[0] === '' || onNew || route[0] === 'c'
@@ -143,6 +147,7 @@ export default function App() {
               name={displayName(payout.addr, contacts, me)} onClose={() => setPayout(null)} />
           )}
         </AnimatePresence>
+        {introEl}
         {toast && <div className={'toast' + (toast.bad ? ' bad' : '')} role="status">{toast.text}</div>}
       </Balance.Provider>
     </MotionConfig>

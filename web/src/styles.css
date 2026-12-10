@@ -93,3 +93,26 @@ code{word-break:break-all;font-size:13px;display:block;margin:8px 0}
 .swipehint{font-size:13px;margin-top:6px}
 .slot{touch-action:pan-y}
 @media (prefers-reduced-motion:reduce){.shimmer::after{animation:none}}
+/* intro */
+.intro{position:fixed;inset:0;background:var(--bg,#ececee);z-index:80;display:flex;flex-direction:column;padding:16px 18px 22px;max-width:520px;margin:0 auto}
+.intro-top{display:flex;justify-content:space-between;align-items:center;font-size:15px}
+.intro-body{flex:1;display:flex;align-items:center;touch-action:pan-y}
+.intro-card{width:100%}
+.intro-card h2{font-size:30px;line-height:1.1;margin:0 0 14px}
+.intro-card .big{font-size:21px;line-height:1.35}
+.why{list-style:none;padding:0;margin:0;font-size:19px;line-height:1.35}.why li{background:#fff;border-radius:18px;padding:14px 16px;margin:10px 0}
+.ex{background:#fff;border-radius:22px;padding:14px 10px 12px}
+.ex-row{display:flex;justify-content:space-between}
+.ex-p{display:flex;flex-direction:column;align-items:center;width:20%;font-size:13px;font-weight:700}
+.ex-pop{height:30px;position:relative;width:100%;display:flex;justify-content:center}
+.ex-coin{position:absolute;bottom:2px;background:#ffd23f;color:#5a3600;border-radius:999px;padding:2px 8px;font-style:normal;font-weight:900;font-size:13px}
+.ex-coin.big{background:#38d67a;color:#073d1f;font-size:16px;padding:3px 10px}
+.ex-av{position:relative;width:48px;height:48px}
+.ex-sub{font-weight:800;margin:12px 0 4px;text-align:center}
+.ex-weeks{list-style:none;padding:0;margin:0;font-size:15px;line-height:1.35}.ex-weeks li{padding:8px 10px;border-radius:12px;margin:4px 0;opacity:.55}.ex-weeks li.on{background:#f1f1f4;opacity:1;font-weight:700}
+.ex-dots{margin:6px 10px 0;font-size:15px}
+.ex-note{font-size:14px;opacity:.7;margin-top:12px}
+.intro-foot{display:flex;flex-direction:column;gap:6px}
+.dots{display:flex;gap:8px;justify-content:center;margin-bottom:4px}.dots i{width:9px;height:9px;border-radius:50%;background:#c4c4cc;cursor:pointer}.dots i.on{background:var(--ink);width:24px;border-radius:6px}
+.helpbtn{font-weight:900;font-size:18px}
+.ex-av .badge.crown{top:auto;bottom:-8px;right:-10px;left:auto}
