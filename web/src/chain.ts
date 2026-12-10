@@ -15,7 +15,22 @@ export type Circle = {
   members: Member[]
 }
 
-export const providerP = GnoJSONRPCProvider.create(RPC_URL)
+// The public node sometimes stalls a request: time out and retry instead of hanging.
+const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+  new Promise<T>((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms)
+    p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
+  })
+async function makeProvider(): Promise<GnoJSONRPCProvider> {
+  for (;;) {
+    try {
+      return await withTimeout(GnoJSONRPCProvider.create(RPC_URL), 6000)
+    } catch {
+      await new Promise((r) => setTimeout(r, 500))
+    }
+  }
+}
+export const providerP = makeProvider()
 
 export async function listCircles(): Promise<Circle[]> {
   const out = await (await providerP).getRenderOutput(REALM_PATH, 'data')
