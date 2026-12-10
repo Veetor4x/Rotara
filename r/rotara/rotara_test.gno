@@ -126,3 +126,19 @@ func TestRender(cur realm, t *testing.T) {
 		t.Errorf("list missing circle")
 	}
 }
+
+func TestData(cur realm, t *testing.T) {
+	circles = nil
+	id := setup(cur)
+	testing.SetRealm(testing.NewUserRealm(alice)); send(1000000)
+	Pay(cross(cur), id)
+	one := Render("data/0")
+	for _, want := range []string{`"name":"Friends"`, `"amount":1000000`, `"paidCount":1`, `"full":true`, `"paid":true`} {
+		if !strings.Contains(one, want) {
+			t.Errorf("data missing %q: %s", want, one)
+		}
+	}
+	if !strings.HasPrefix(Render("data"), "[{") || Render("data/7") != "null" {
+		t.Errorf("bad list/null data")
+	}
+}

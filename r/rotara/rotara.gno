@@ -97,6 +97,9 @@ func Render(path string) string {
 	if path == "" {
 		return renderList()
 	}
+	if path == "data" || strings.HasPrefix(path, "data/") {
+		return renderData(strings.TrimPrefix(strings.TrimPrefix(path, "data"), "/"))
+	}
 	id, err := strconv.Atoi(path)
 	if err != nil || id < 0 || id >= len(circles) {
 		return "# Circle not found\n\n[Back to all circles](/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara)\n"
@@ -152,4 +155,43 @@ func renderCircle(id int, c *circle.Circle) string {
 		out += "- " + mark + " " + short(m) + crown + "\n"
 	}
 	return out
+}
+
+// renderData gives the web app a simple JSON view.
+// "data" = all circles, "data/<n>" = one circle.
+func renderData(rest string) string {
+	if rest == "" {
+		out := "["
+		for i, c := range circles {
+			if i > 0 {
+				out += ","
+			}
+			out += circleJSON(i, c)
+		}
+		return out + "]"
+	}
+	id, err := strconv.Atoi(rest)
+	if err != nil || id < 0 || id >= len(circles) {
+		return "null"
+	}
+	return circleJSON(id, circles[id])
+}
+
+func circleJSON(id int, c *circle.Circle) string {
+	out := "{\"id\":" + strconv.Itoa(id) +
+		",\"name\":" + strconv.Quote(c.Name()) +
+		",\"amount\":" + strconv.FormatInt(c.Amount(), 10) +
+		",\"size\":" + strconv.Itoa(c.Size()) +
+		",\"round\":" + strconv.Itoa(c.Round()) +
+		",\"done\":" + strconv.FormatBool(c.Done()) +
+		",\"full\":" + strconv.FormatBool(c.IsFull()) +
+		",\"paidCount\":" + strconv.Itoa(c.PaidCount()) +
+		",\"turn\":" + strconv.Quote(c.Turn()) + ",\"members\":["
+	for i, m := range c.Members() {
+		if i > 0 {
+			out += ","
+		}
+		out += "{\"addr\":" + strconv.Quote(m) + ",\"paid\":" + strconv.FormatBool(c.HasPaid(m)) + "}"
+	}
+	return out + "]}"
 }
