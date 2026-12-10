@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { friendlyError, getBalance, listCircles, type Circle } from './chain'
+import { friendlyError, getBalance, gnot, listCircles, type Circle } from './chain'
 import { loadContacts, saveContact, displayName, type Contact } from './contacts'
 import { connectDemo, DemoLowError, topUpFromDemo, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
-import { burst } from './bits'
+import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
 import { UGNOT } from './config'
 import { CircleScreen, go, Home, JoinScreen, NewScreen, PayScreen, PayoutMoment, Welcome, type View } from './screens'
 
@@ -34,6 +34,7 @@ export default function App() {
   const [payout, setPayout] = useState<Payout | null>(null)
   const seen = useRef<Record<number, { round: number; done: boolean }> | null>(null)
 
+  useEffect(() => installClickSpark(), [])
   const setView = (v: View) => { localStorage.setItem('rotara.view', v); setViewState(v) }
 
   useEffect(() => {
@@ -69,7 +70,13 @@ export default function App() {
       const p = prev?.[c.id]
       if (p && c.members.some((m) => m.addr === me) && (c.round > p.round || (c.done && !p.done))) {
         const winner = c.members[p.round]?.addr
-        if (winner) { setPayout({ amount: c.amount * c.size, addr: winner, circleName: c.name }); burst() }
+        if (winner) {
+          const info = { amount: c.amount * c.size, addr: winner, circleName: c.name }
+          // The pot flies to the winner's face (if visible), then the celebration.
+          const pot = document.querySelector('[data-pot]'), face = document.querySelector(`.members [data-addr="${winner}"]`)
+          ;(pot && face ? flyCoin(pot, face, { text: gnot(info.amount), size: 34 }).then(() => { pulse(face); return sleep(150) }) : Promise.resolve())
+            .then(() => { setPayout(info); burst() })
+        }
       }
     }
     seen.current = next
@@ -120,7 +127,7 @@ export default function App() {
     <MotionConfig reducedMotion="user">
       <Balance.Provider value={balance}>
         <div className="page">
-          {wallet.kind === 'demo' && loaded && balance < UGNOT * 2 && <AddMoney address={wallet.address} onDone={refresh} />}
+          {wallet.kind === 'demo' && loaded && balance < UGNOT * 0.3 && <AddMoney address={wallet.address} onDone={refresh} />}
           {screen}
         </div>
         {showDock && (

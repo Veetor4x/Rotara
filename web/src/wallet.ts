@@ -90,15 +90,35 @@ export class DemoLowError extends Error {
 }
 
 // The shared demo account sends a little play money to a new test account.
+// Each account gets at most two automatic top-ups, so a bug or a loop can never drain the shared account.
+const topKey = (a: string) => `rotara.topups.${a}`
+export const topUpCount = (a: string) => Number(localStorage.getItem(topKey(a)) || 0)
 export async function topUpFromDemo(to: string): Promise<void> {
+  if (topUpCount(to) >= 2) throw new DemoLowError()
+  localStorage.setItem(topKey(to), String(topUpCount(to) + 1)) // count the attempt first: a slow reply must not allow a double send
   if (!DEMO_MNEMONIC) throw new DemoLowError()
   const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
   const p = await providerP
   demo.connect(p)
   const left = await p.getBalance(await demo.getAddress(), 'ugnot')
   if (left < TOP_UP + 1_000_000) throw new DemoLowError()
-  await demo.transferFunds(to, new Map([['ugnot', TOP_UP]]), TransactionEndpoint.BROADCAST_TX_COMMIT, {
-    gas_wanted: 10_000_000n,
-    gas_fee: `${FEE}ugnot`,
-  })
+  // Several visitors can arrive at once and share one sender, so retry a few times.
+  // Before each retry, check whether the money already arrived (a slow reply must never cause a double send).
+  const before = await p.getBalance(to, 'ugnot').catch(() => 0)
+  let last: unknown
+  for (let i = 0; i < 3; i++) {
+    try {
+      await demo.transferFunds(to, new Map([['ugnot', TOP_UP]]), TransactionEndpoint.BROADCAST_TX_COMMIT, {
+        gas_wanted: 10_000_000n,
+        gas_fee: `${FEE}ugnot`,
+      })
+      return
+    } catch (e) {
+      last = e
+      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500))
+      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= before + TOP_UP) return
+    }
+  }
+  localStorage.setItem(topKey(to), String(Math.max(0, topUpCount(to) - 1))) // nothing arrived: allow "Try again"
+  throw last
 }

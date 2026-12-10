@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import QRCode from 'qrcode'
-import { motion } from 'motion/react'
+import { AnimatePresence, motion } from 'motion/react'
 import type { Contact } from './contacts'
 import { displayName, resizePhoto } from './contacts'
 import { Blob } from './art'
@@ -25,14 +25,30 @@ export const Icons = {
   rings: <I s={20} d={<><circle cx="9" cy="12" r="5" /><circle cx="15" cy="12" r="5" /></>} />,
 }
 
-export function Avatar({ addr, contacts, me, size = 64, paid, crown, label = true }: {
+// Tap a face to pop up its name (own implementation in the style of Aceternity's Animated Tooltip).
+export function Avatar({ addr, contacts, me, size = 64, paid, crown, label = true, tip }: {
   addr: string; contacts: Record<string, Contact>; me: string
-  size?: number; paid?: boolean; crown?: boolean; label?: boolean
+  size?: number; paid?: boolean; crown?: boolean; label?: boolean; tip?: string
 }) {
   const c = contacts[addr]
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const t = setTimeout(() => setOpen(false), 2200)
+    return () => clearTimeout(t)
+  }, [open])
   return (
     <div className="tile">
-      <div className="avatar" style={{ width: size, height: size, borderRadius: size * 0.34 }}>
+      <div className="avatar" data-addr={addr} style={{ width: size, height: size, borderRadius: size * 0.34, cursor: tip ? 'pointer' : undefined }}
+        onClick={tip ? () => setOpen(!open) : undefined}>
+        <AnimatePresence>
+          {open && (
+            <motion.div className="tip" initial={{ opacity: 0, y: 8, scale: 0.7 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 6, scale: 0.8 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 22 }}>
+              <b>{displayName(addr, contacts, me)}</b><span>{tip}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
         {c?.photo ? <img src={c.photo} alt="" /> : <Blob addr={addr} />}
         {paid && <b className="badge tick" title="Paid">✓</b>}
         {crown && <b className="badge crown" title="Their turn">👑</b>}

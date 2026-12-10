@@ -81,7 +81,13 @@ Third-party code actually used (both allow reuse):
 - [Motion](https://motion.dev) (`motion`, MIT): card stack/fan/grid animations, the card-to-page transition, sheets.
 - [canvas-confetti](https://github.com/catdad/canvas-confetti) (ISC): the payout confetti.
 
-The number ticker, card stack layouts, avatar row and view switcher are small in-house components that follow common patterns from UI galleries such as Magic UI and React Bits. **No code was copied from magicui.design, ui.aceternity.com, reactbits.dev, 21st.dev, uiverse.io or motionsites.ai** (the build environment could not reach them, and their licenses vary per component). Animations respect the system "reduce motion" setting.
+Gallery sources and licenses:
+- **Blur fade-in** is adapted from [Magic UI](https://magicui.design/docs/components/blur-fade) "Blur Fade" (MIT, attribution kept in `web/src/bits.tsx`). Magic UI's "Shimmer Button" and "Animated Beam" were the models for the button shine and the coin flight; both are own re-implementations (plain CSS and a small SVG/Motion animation), not copies.
+- **Swipe card stack** and **tap sparks** follow the idea of [React Bits](https://reactbits.dev) "Stack" and "Click Spark". React Bits is "MIT + Commons Clause", which forbids redistributing its components, so I wrote **original code** for both and copied nothing.
+- **Name pop-up on avatars** follows the idea of [Aceternity UI](https://ui.aceternity.com) "Animated Tooltip": original code, nothing copied.
+- [uiverse.io](https://uiverse.io) blocked automated access (HTTP 403), [21st.dev](https://21st.dev) and [motionsites.ai](https://motionsites.ai) were reachable but nothing was taken from them (licenses vary per component).
+
+Motion effects: coin flies from a payer's face into the pot, the pot flies to the winner's face and then confetti, blur-fade on page content, swipeable card stack, smooth Stack/Fan/Grid/List morph, shimmer on "Pay my share", tap sparks, name pop-ups. All respect the system "reduce motion" setting and use only transform/opacity (no heavy backgrounds).
 
 ## Status and limits (honest list)
 

@@ -5,7 +5,7 @@
 | Time | On screen | Say |
 |---|---|---|
 | 0:00 | Rotara welcome screen | "Savings circles are how millions of people save together: everyone pays a share, and one person takes the pot each round. The risk is the organizer. Rotara removes the organizer. The rules live on Gno.land, as public code." |
-| 0:20 | Window A: tap **Try with a test account** | "I'll use a test account. It gets a little play money automatically." Wait for the balance to show 10 GNOT. |
+| 0:20 | Window A: tap **Try with a test account** | "I'll use a test account. It gets a little play money automatically." Wait for the balance to show 2 GNOT (shares are 0.5 GNOT, so enough for several rounds). |
 | 0:35 | A: **Start a circle**, name "Family", 1 GNOT, 3 people, **Create circle** | "I start a circle: three people, one GNOT each. The pot will be three." |
 | 0:55 | Circle screen: invite link and QR code | "To invite friends I share this link, or they scan this code. Nobody types an address." |
 | 1:05 | Window B opens the link, test account, **Join this circle**. Same for C. | "My friends open the link and join." Show the tiles filling in on A. The "Add a name and photo?" prompt appears on A: type "Maya" and save. "Names and photos stay on my phone only. The chain never sees them." |

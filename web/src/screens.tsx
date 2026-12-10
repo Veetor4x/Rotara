@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { animate } from 'motion'
 import { friendlyError, gnot, listCircles, type Circle } from './chain'
 import { displayName, type Contact } from './contacts'
 import { CircleCard, type CardData } from './art'
 import { Avatar, Guide, Header, Icons, Progress, Qr, Sheet } from './ui'
-import { NumberTicker, reducedMotion, shared, useWidth } from './bits'
+import { BlurFade, flyCoin, NumberTicker, pulse, reducedMotion, shared, useWidth } from './bits'
 import { connectAdena, connectDemo, hasAdena, type Wallet } from './wallet'
 import { UGNOT } from './config'
 
@@ -46,7 +46,16 @@ function layout(view: View, n: number, W: number, H: number) {
 
 export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView }:
   { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; view: View; setView: (v: View) => void } & Common) {
-  const mine = circles.filter((c) => c.members.some((m) => m.addr === me))
+  const mineAll = circles.filter((c) => c.members.some((m) => m.addr === me))
+  // Swiping the front card sends it to the back of the pile (own implementation in the style of React Bits' Stack).
+  const [spin, setSpin] = useState(0)
+  const mine = useMemo(() => {
+    const n = mineAll.length
+    if (!n) return mineAll
+    const k = ((spin % n) + n) % n
+    return [...mineAll.slice(n - k), ...mineAll.slice(0, n - k)]
+  }, [mineAll.map((c) => c.id).join(','), spin]) // eslint-disable-line react-hooks/exhaustive-deps
+  const dragged = useRef(false)
   const [ref, W] = useWidth<HTMLDivElement>()
   const H = Math.round(W * 0.56)
   const { pos, h } = useMemo(() => layout(view, mine.length, W, H), [view, mine.length, W, H])
@@ -80,16 +89,24 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
         {mine.map((c, i) => (
           <motion.div key={c.id} className="slot" role="button" tabIndex={0} aria-label={`Open ${c.name}`}
             style={{ width: W, height: H, zIndex: i }}
-            initial={false}
-            animate={{ x: pos[i].x, y: pos[i].y, rotate: pos[i].r, scale: pos[i].s }}
-            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            initial={{ opacity: 0, filter: 'blur(6px)', x: pos[i].x, y: pos[i].y + 14, rotate: pos[i].r, scale: pos[i].s }}
+            animate={{ opacity: 1, filter: 'blur(0px)', x: pos[i].x, y: pos[i].y, rotate: pos[i].r, scale: pos[i].s }}
+            transition={{ type: 'spring', stiffness: 260, damping: 28, delay: 0 }}
             whileTap={{ scale: pos[i].s * 0.98 }}
-            onClick={(e) => { shared.rect = e.currentTarget.getBoundingClientRect(); go(`#/c/${c.id}`) }}
+            drag={view === 'stack' && i === mine.length - 1 && mine.length > 1 ? 'x' : false}
+            dragSnapToOrigin dragElastic={0.6}
+            onDragStart={() => { dragged.current = true }}
+            onDragEnd={(_, info) => {
+              if (Math.abs(info.offset.x) > 90 || Math.abs(info.velocity.x) > 600) setSpin((v) => v + 1)
+              setTimeout(() => { dragged.current = false }, 60)
+            }}
+            onClick={(e) => { if (dragged.current) return; shared.rect = e.currentTarget.getBoundingClientRect(); go(`#/c/${c.id}`) }}
             onKeyDown={(e) => { if (e.key === 'Enter') go(`#/c/${c.id}`) }}>
             <CircleCard c={c} mini={mini} />
           </motion.div>
         ))}
       </motion.div>
+      {view === 'stack' && mine.length > 1 && <p className="hint center swipehint">Swipe the top card to see the next one</p>}
     </>
   )
 }
@@ -97,7 +114,7 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
 // ---------------- New circle ----------------
 export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[]; busy: boolean; act: Act; wallet: Wallet; me: string }) {
   const [name, setName] = useState('')
-  const [amount, setAmount] = useState('1')
+  const [amount, setAmount] = useState('0.5')
   const [size, setSize] = useState(3)
   const nextId = circles.length
   const preview: CardData = { id: nextId, name: name || 'Your circle', amount: Math.round((parseFloat(amount) || 0) * UGNOT), size, full: false, done: false, paidCount: 0, members: [{ addr: me, paid: false }] }
@@ -143,7 +160,7 @@ function Hero({ circle, contacts, me }: { circle: Circle } & Common) {
 }
 
 function Act3({ icon, label, onClick, disabled }: { icon: React.ReactNode; label: string; onClick?: () => void; disabled?: boolean }) {
-  return <button className="act" disabled={disabled} onClick={onClick}>{icon}<span>{label}</span></button>
+  return <button className={"act" + (label === "Pay my share" ? " shimmer" : "")} disabled={disabled} onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
 export function CircleScreen({ circle, me, contacts }: { circle: Circle } & Common) {
@@ -154,32 +171,50 @@ export function CircleScreen({ circle, me, contacts }: { circle: Circle } & Comm
   const turnName = circle.turn ? displayName(circle.turn, contacts, me) : '—'
   const sub = circle.done ? 'Finished' : live ? `Round ${circle.round + 1} of ${circle.size}` : 'Waiting for people'
   const free = circle.size - circle.members.length
+  const paidKey = circle.members.filter((m) => m.paid).map((m) => m.addr).join(',')
+  const prevPaid = useRef<{ id: number; set: Set<string> } | null>(null)
+  useEffect(() => {
+    const set = new Set(paidKey ? paidKey.split(',') : [])
+    const prev = prevPaid.current
+    prevPaid.current = { id: circle.id, set }
+    const fly = (addr: string) => {
+      const from = document.querySelector(`.members [data-addr="${addr}"]`)
+      flyCoin(from, document.querySelector('[data-pot]'), { size: 28 }).then(() => pulse(document.querySelector('[data-pot]')))
+    }
+    if (shared.pendingPay === circle.id) {
+      shared.pendingPay = null
+      if (mine && set.has(me)) setTimeout(() => fly(me), 350)
+    } else if (prev && prev.id === circle.id) {
+      set.forEach((a) => { if (!prev.set.has(a)) fly(a) })
+    }
+  }, [paidKey, circle.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const slots: (typeof circle.members[number] | null)[] = [...circle.members, ...Array.from({ length: free }, () => null)]
   return (
     <>
       <Header back />
       <Hero {...{ circle, contacts, me }} />
-      <h2 className="ctitle">{circle.name}</h2>
-      <p className="csub">{sub} · Pot {gnot(circle.amount * circle.size)}</p>
-      <div className="acts">
+      <BlurFade delay={0.05}><h2 className="ctitle">{circle.name}</h2>
+      <p className="csub">{sub} · Pot <b data-pot>{gnot(circle.amount * circle.size)}</b></p></BlurFade>
+      <BlurFade delay={0.1}><div className="acts">
         {!mine
           ? <Act3 icon={Icons.rings} label="Join" disabled={free <= 0} onClick={() => go(`#/join/${circle.id}`)} />
           : <Act3 icon={Icons.coin} label={mine.paid && live ? 'Paid ✓' : 'Pay my share'} disabled={!live || mine.paid} onClick={() => go(`#/pay/${circle.id}`)} />}
         <Act3 icon={Icons.invite} label="Invite" onClick={() => setSheet('invite')} />
         <Act3 icon={Icons.crown} label="Whose turn" onClick={() => setSheet('turn')} />
-      </div>
-      {live && <Progress done={circle.paidCount} total={circle.size} />}
+      </div></BlurFade>
+      {live && <BlurFade delay={0.15}><Progress done={circle.paidCount} total={circle.size} /></BlurFade>}
       <div className="members">
         {slots.map((m, i) => m
-          ? <Avatar key={m.addr} addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr} />
+          ? <BlurFade key={m.addr} delay={0.18 + i * 0.05}><Avatar addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr}
+              tip={!live ? 'In the circle' : circle.turn === m.addr ? 'Gets the pot this round' : m.paid ? 'Has paid' : 'Has not paid yet'} /></BlurFade>
           : <div key={'e' + i} className="tile"><div className="avatar empty" style={{ width: 64, height: 64, borderRadius: 22 }}>?</div><div className="tname">Waiting</div></div>)}
       </div>
-      <section className="info">
+      <BlurFade delay={0.3}><section className="info">
         <div><span>Your share</span><b>{gnot(circle.amount)}</b></div>
         <div><span>Pot</span><b>{gnot(circle.amount * circle.size)}</b></div>
         <div><span>Next payout to</span><b>{live ? turnName : '—'}</b></div>
         <div><span>Rounds left</span><b>{circle.done ? 0 : circle.size - circle.round}</b></div>
-      </section>
+      </section></BlurFade>
       <AnimatePresence>
         {sheet === 'invite' && (
           <Sheet onClose={() => setSheet(null)}>
@@ -222,10 +257,12 @@ export function PayScreen({ circle, me, contacts, busy, act, wallet }: { circle:
       ) : (
         <section className="panel center">
           <p>Round {circle.round + 1} of {circle.size}. {circle.paidCount} of {circle.size} have paid.{circle.turn && <> The pot goes to <b>{displayName(circle.turn, contacts, me)}</b>.</>}</p>
-          <button className="btn huge" disabled={busy || !mine || mine.paid || !circle.full || circle.done}
+          <button className="btn huge shimmer" disabled={busy || !mine || mine.paid || !circle.full || circle.done}
             onClick={() => act(async () => {
               await wallet.call('Pay', [String(circle.id)], circle.amount)
+              shared.pendingPay = circle.id
               setDone(circle.paidCount + 1 === circle.size && youWin ? `You paid ${gnot(circle.amount)} and the whole pot is yours!` : `You paid ${gnot(circle.amount)}. Thank you!`)
+              setTimeout(() => go(`#/c/${circle.id}`), 900)
             })}>
             {busy ? 'Please wait…' : mine?.paid ? 'You already paid' : `Pay my share · ${gnot(circle.amount)}`}
           </button>

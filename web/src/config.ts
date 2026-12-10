@@ -4,4 +4,4 @@ export const REALM_PATH = import.meta.env.VITE_REALM_PATH as string
 export const UGNOT = 1_000_000
 // Testnet-only demo account that tops up visitors' throwaway accounts. Its key ships in the app on purpose.
 export const DEMO_MNEMONIC = (import.meta.env.VITE_DEMO_MNEMONIC as string | undefined) ?? ''
-export const TOP_UP = 10 * UGNOT
+export const TOP_UP = 2 * UGNOT
