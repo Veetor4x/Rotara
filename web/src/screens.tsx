@@ -8,7 +8,10 @@ import { CircleCard, type CardData } from './art'
 import { Avatar, Guide, Header, Icons, Progress, Qr, Sheet } from './ui'
 import { BlurFade, canHover, flyCoin, NumberTicker, pulse, reducedMotion, shared, useBreakpoint, useNow, useWidth } from './bits'
 import { connectAdena, connectDemo, hasAdena, type Wallet } from './wallet'
-import { DEMO_CIRCLE, UGNOT } from './config'
+import { UGNOT } from './config'
+import { DEMO_STEPS, startDemo } from './demo'
+import { DemoLowError } from './wallet'
+import { KNOWN } from './contacts'
 
 export const go = (h: string) => { location.hash = h }
 type Common = { me: string; contacts: Record<string, Contact> }
@@ -78,8 +81,8 @@ function layoutWide(view: View, n: number, W: number, cw: number, ch: number, bp
   return { pos, h }
 }
 
-export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView, onHelp }:
-  { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; onHelp: () => void; view: View; setView: (v: View) => void } & Common) {
+export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView, onHelp, wallet }:
+  { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; onHelp: () => void; wallet: Wallet; view: View; setView: (v: View) => void } & Common) {
   const mineAll = circles.filter((c) => c.members.some((m) => m.addr === me))
   // Swiping the front card sends it to the back of the pile (own implementation in the style of React Bits' Stack).
   const [spin, setSpin] = useState(0)
@@ -97,6 +100,17 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
   const H = Math.round(CW * 0.56)
   const { pos, h } = useMemo(() => (bp === 'm' ? layout(view, mine.length, W, H) : layoutWide(view, mine.length, W, CW, H, bp)), [view, mine.length, W, H, CW, bp])
   const hover = useMemo(() => canHover(), [])
+  const [demoStep, setDemoStep] = useState(-1)
+  const [demoMsg, setDemoMsg] = useState('')
+  const runDemo = async () => {
+    setDemoMsg(''); setDemoStep(0)
+    try {
+      const id = await startDemo(wallet, setDemoStep)
+      go(`#/c/${id}`)
+    } catch (e) {
+      setDemoMsg(e instanceof DemoLowError ? 'Our free test money is running low right now, so we cannot set up a demo. Please try again later.' : friendlyError(e))
+    } finally { setDemoStep(-1) }
+  }
   const [menu, setMenu] = useState(false)
   const mini = minis(contacts, me)
   return (
@@ -148,11 +162,16 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
           </motion.div>
         ))}
       </motion.div>
-      {DEMO_CIRCLE >= 0 && circles.some((c) => c.id === DEMO_CIRCLE) && !mineAll.some((c) => c.id === DEMO_CIRCLE) && (
+      {wallet.kind === 'demo' && (
         <section className="panel demo-link">
           <b>See a demo circle</b>
-          <p className="hint">A ready-made circle with an offer to take less, a deposit that covers a missed payment, and saver records.</p>
-          <button className="btn" onClick={() => go(`#/c/${DEMO_CIRCLE}`)}>Open the demo circle</button>
+          <p className="hint">We make a fresh circle just for you with two helpers: <b>Good saver</b> (pays on time) and <b>Risky</b> (offers to take less, then skips paying). After 2 minutes, tap <b>Settle round</b> and watch Risky's deposit cover the missing share.</p>
+          {demoStep >= 0 ? (
+            <p className="demo-progress" role="status"><b>{DEMO_STEPS[demoStep]}…</b> <span className="hint">({demoStep + 1} of {DEMO_STEPS.length}, about 30 seconds)</span></p>
+          ) : (
+            <button className="btn" onClick={runDemo}>Open the demo circle</button>
+          )}
+          {demoMsg && <p className="error">{demoMsg}</p>}
         </section>
       )}
       {view === 'stack' && mine.length > 1 && <p className="hint center swipehint">Swipe the top card to see the next one</p>}
@@ -293,6 +312,16 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
       </div>
       </div>
       <div className="ccol cright">
+      {mine && circle.members.some((m) => KNOWN[m.addr] === 'Risky') && circle.members.some((m) => KNOWN[m.addr] === 'Good saver') && !circle.done && (
+        <section className="panel demo-tip o2b">
+          <b>Demo steps</b>
+          <ol>
+            <li>Good saver already paid. Risky offered to take less and will <b>not</b> pay.</li>
+            <li>Pay your own share if you like, or skip it too.</li>
+            <li>When the timer reaches 0:00, tap <b>Settle round</b>. Deposits cover the missing shares, Risky gets a “missed”, and the pot goes out.</li>
+          </ol>
+        </section>
+      )}
       <BlurFade className="o3" delay={0.1}><div className="acts">
         {!mine
           ? <Act3 icon={Icons.rings} label="Join" disabled={free <= 0} onClick={() => go(`#/join/${circle.id}`)} />

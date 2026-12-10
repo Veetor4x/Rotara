@@ -1,12 +1,12 @@
 #!/bin/bash
-# Seeds the live testnet realm with three "history" accounts and a ready-made demo circle.
-# TESTNET ONLY. Needs throwaway keys in $SEEDKEYS named: good, risky, new, helper, helper2
-# (each funded with ~6 GNOT). Prints the demo circle number at the end.
+# Gives the two demo helpers a public record on the live realm: Good saver (3 done, 0 missed) and Risky (1 done, 1 missed).
+# TESTNET ONLY. Run scripts/restore-keys.sh first (keys: good, risky, partner1, partner2), then fund each with ~6 GNOT
+# (good and risky with ~20: they also pay for the demo circles they join).
 set -e
 export PATH=$PATH:/root/go/bin GOTOOLCHAIN=auto
 R=${RPC:-https://rpc.latest.testnets.gno.land:443}
 NS=${NS:-g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln}
-REALM=gno.land/r/$NS/rotara2
+REALM=gno.land/r/$NS/rotara3
 KB=${SEEDKEYS:-/tmp/seedkeys}
 PW=${SEEDPW:-pw12345678}
 SHARE=100000
@@ -39,25 +39,17 @@ GOOD_CIRCLES=${GOOD_CIRCLES:-3}
 echo "== Good saver: 3 finished circles"
 for i in $(seq 1 $GOOD_CIRCLES); do
   id=$(create good CreateCircle $SHARE "Practice $i" $SHARE 2 $SHARE 120 false)
-  call helper Join $SHARE $id >/dev/null
-  for r in 1 2; do call good Pay $SHARE $id >/dev/null; call helper Pay $SHARE $id >/dev/null; done
+  call partner1 Join $SHARE $id >/dev/null
+  for r in 1 2; do call good Pay $SHARE $id >/dev/null; call partner1 Pay $SHARE $id >/dev/null; done
   echo "  circle $id finished"
 done
 
 echo "== Risky: one missed payment, then finishes"
 id=$(create risky CreateCircle $SHARE "Practice R" $SHARE 2 $SHARE 120 false)
-call helper2 Join $SHARE $id >/dev/null
-call helper2 Pay $SHARE $id >/dev/null
+call partner2 Join $SHARE $id >/dev/null
+call partner2 Pay $SHARE $id >/dev/null
 echo "  waiting for the 2 minute deadline..."; sleep 130
-call helper2 Settle "" $id >/dev/null
-call risky Pay $SHARE $id >/dev/null; call helper2 Pay $SHARE $id >/dev/null
+call partner2 Settle "" $id >/dev/null
+call risky Pay $SHARE $id >/dev/null; call partner2 Pay $SHARE $id >/dev/null
 
-echo "== Demo circle"
-S=500000
-id=$(create good CreateCircle $S "Demo: offer + missed payment" $S 3 $S 120 false)
-call risky Join $S $id >/dev/null
-call new Join $S $id >/dev/null
-call new Offer "" $id 300000 >/dev/null     # "I'll take 1.2 instead of 1.5"
-call good Pay $S $id >/dev/null
-call new Pay $S $id >/dev/null              # risky does NOT pay: the deposit will cover it
-echo "DEMO_CIRCLE=$id"
+echo "history done"

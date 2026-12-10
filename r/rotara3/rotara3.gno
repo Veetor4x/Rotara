@@ -1,4 +1,4 @@
-package rotara2
+package rotara3
 
 import (
 	"chain"
@@ -179,7 +179,7 @@ func gnot(u int64) string {
 
 func badge(a string) string {
 	r := records[a]
-	if r == nil || (r.finished == 0 && r.onTime == 0 && r.late == 0 && r.missed == 0) {
+	if r == nil || (r.finished == 0 && r.missed == 0) {
 		return "New saver"
 	}
 	return strconv.Itoa(r.finished) + " done · " + strconv.Itoa(r.missed) + " missed"

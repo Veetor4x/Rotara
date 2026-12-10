@@ -43,9 +43,8 @@ export function registerMembers(addrs: string[]) {
 }
 // Public demo accounts (testnet only) get their names for everybody.
 export const KNOWN: Record<string, string> = {
-  g1fwqjxzclurzx9pn8cu5jdre9y2lxwkcvpafsee: 'Good saver',
-  g1unqvfa24l60fd5ny7jyregzaq7w5mt4y0k8pyx: 'Risky',
-  g10243vau63cy78hlvdrx4l3v6zephvy79mx8zau: 'New saver',
+  g17w42wzy6mcsy94wtrurk362ylmh27q2wpd5kp3: 'Good saver',
+  g10v98pyhnx4m9x4d5zna9fthftsgxumhvqrcgux: 'Risky',
 }
 export function displayName(addr: string, contacts: Record<string, Contact>, me: string): string {
   if (addr === me) return 'You'

@@ -6,5 +6,6 @@ export const UGNOT = 1_000_000
 export const DEMO_MNEMONIC = (import.meta.env.VITE_DEMO_MNEMONIC as string | undefined) ?? ''
 export const TOP_UP = 2 * UGNOT
 
-// A ready-made circle on the live realm that anyone can open to see bids, deposits and records.
-export const DEMO_CIRCLE = import.meta.env.VITE_DEMO_CIRCLE ? Number(import.meta.env.VITE_DEMO_CIRCLE) : -1
+// Testnet-only helper accounts for the demo circle (shipped in the app on purpose).
+export const GOOD_MNEMONIC = import.meta.env.VITE_GOOD_MNEMONIC as string
+export const RISKY_MNEMONIC = import.meta.env.VITE_RISKY_MNEMONIC as string

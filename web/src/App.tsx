@@ -124,7 +124,7 @@ export default function App() {
   else if (route[0] === 'join' && circle) screen = <JoinScreen {...{ circle, busy, act, wallet, ...common }} />
   else if (route[0] === 'c' || route[0] === 'pay' || route[0] === 'join')
     screen = <section className="panel center"><h2>We could not find that circle</h2><button className="btn" onClick={() => go('#/')}>Back to my circles</button></section>
-  else screen = <Home {...{ circles, loaded, guideOff, view, setView, ...common }} onHelp={() => setIntro(true)} closeGuide={() => { localStorage.setItem('rotara.guideDone', '1'); setGuideOff(true) }} />
+  else screen = <Home {...{ circles, loaded, guideOff, view, setView, wallet, ...common }} onHelp={() => setIntro(true)} closeGuide={() => { localStorage.setItem('rotara.guideDone', '1'); setGuideOff(true) }} />
 
   const onNew = route[0] === 'new'
   const showDock = route[0] === '' || onNew || route[0] === 'c'

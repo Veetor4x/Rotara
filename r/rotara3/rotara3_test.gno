@@ -1,4 +1,4 @@
-package rotara2
+package rotara3
 
 import (
 	"chain"
@@ -10,7 +10,7 @@ import (
 	"gno.land/p/nt/ufmt/v0"
 )
 
-const realmPath = "gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara2"
+const realmPath = "gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara3"
 const M = int64(1000000)
 
 var (
@@ -286,5 +286,15 @@ func TestRenderAndBadges(cur realm, t *testing.T) {
 	}
 	if Render("data/9") != "null" {
 		t.Fatal("unknown circle should be null")
+	}
+}
+
+func TestBadgeNewSaverAfterOnlyOnTimePayments(cur realm, t *testing.T) {
+	reset()
+	id := setup(cur, M, false)
+	pay(cur, alice, id) // alice has paid on time once, but finished nothing
+	page := Render(ufmt.Sprintf("%d", id))
+	if !strings.Contains(page, "Member 1 (New saver)") || strings.Contains(page, "0 done") {
+		t.Fatalf("a saver with nothing finished and nothing missed is a New saver:\n%s", page)
 	}
 }

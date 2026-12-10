@@ -208,3 +208,6 @@ form.panel label{margin-bottom:14px}
 }
 @media (min-width:768px){ .demo-fan{max-width:400px;margin-left:auto;margin-right:auto} .welcome .btn{max-width:400px;margin-left:auto;margin-right:auto} .welcome{text-align:center} }
 @media (min-width:1024px){ .newgrid{grid-template-columns:minmax(0,520px) minmax(0,400px)} }
+
+.o2b{order:3}.demo-tip ol{margin:8px 0 0;padding-left:20px}.demo-tip li{margin:6px 0}
+.demo-progress{margin:10px 0 0}

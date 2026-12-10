@@ -1,7 +1,7 @@
 import { GnoWallet } from '@gnolang/gno-js-client'
 import { TransactionEndpoint } from '@gnolang/tm2-js-client'
 import { Bip39, Random } from '@cosmjs/crypto'
-import { CHAIN_ID, DEMO_MNEMONIC, REALM_PATH, TOP_UP } from './config'
+import { CHAIN_ID, DEMO_MNEMONIC, REALM_PATH, TOP_UP, UGNOT } from './config'
 import { providerP } from './chain'
 
 export type Wallet = {
@@ -61,6 +61,10 @@ export async function connectDemo(): Promise<Wallet> {
     mnemonic = Bip39.encode(Random.getBytes(16)).toString()
     localStorage.setItem(DEMO_KEY, mnemonic)
   }
+  return walletFrom(mnemonic)
+}
+
+export async function walletFrom(mnemonic: string): Promise<Wallet> {
   const wallet = await GnoWallet.fromMnemonic(mnemonic)
   wallet.connect(await providerP)
   const address = await wallet.getAddress()
@@ -121,4 +125,22 @@ export async function topUpFromDemo(to: string): Promise<void> {
   }
   localStorage.setItem(topKey(to), String(Math.max(0, topUpCount(to) - 1))) // nothing arrived: allow "Try again"
   throw last
+}
+
+// The shared demo account keeps a helper above ~1.5 test dollars so it can always act.
+export async function fundHelper(to: string): Promise<void> {
+  const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
+  const p = await providerP
+  demo.connect(p)
+  if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= 1.5 * UGNOT) return
+  if ((await p.getBalance(await demo.getAddress(), 'ugnot')) < 8 * UGNOT) throw new DemoLowError()
+  for (let i = 0; i < 3; i++) {
+    try {
+      await demo.transferFunds(to, new Map([['ugnot', 5 * UGNOT]]), TransactionEndpoint.BROADCAST_TX_COMMIT, { gas_wanted: 10_000_000n, gas_fee: `${FEE}ugnot` })
+      return
+    } catch {
+      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500))
+      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= 1.5 * UGNOT) return
+    }
+  }
 }
