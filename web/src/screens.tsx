@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { animate } from 'motion'
-import { badge, friendlyError, gnot, leftText, listCircles, type Circle } from './chain'
+import { badge, dateText, endSeconds, everyText, friendlyError, gnot, leftText, listCircles, unitWord, type Circle } from './chain'
 import { displayName, type Contact } from './contacts'
 import { CircleCard, type CardData } from './art'
 import { Avatar, Guide, Header, Icons, Progress, Qr, Sheet } from './ui'
@@ -124,11 +124,15 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('0.5')
   const [deposit, setDeposit] = useState('')
-  const [period, setPeriod] = useState(120)
+  const [period, setPeriod] = useState(604800)
   const [clean, setClean] = useState(false)
   const [size, setSize] = useState(3)
   const nextId = circles.length
-  const preview: CardData = { id: nextId, name: name || 'Your circle', amount: Math.round((parseFloat(amount) || 0) * UGNOT), size, full: false, done: false, paidCount: 0, members: [{ addr: me, paid: false }] }
+  const preview: CardData = { id: nextId, name: name || 'Your circle', amount: Math.round((parseFloat(amount) || 0) * UGNOT), size, full: false, done: false, paidCount: 0, period, deadline: 0, round: 0, members: [{ addr: me, paid: false }] }
+  const amt = parseFloat(amount) || 0
+  const nowS = Date.now() / 1000
+  const endS = endSeconds({ full: false, done: false, size, round: 0, deadline: 0, period }, nowS)
+  const money = (v: number) => '$' + (Number.isInteger(v) ? v : v.toFixed(2).replace(/\.?0+$/, ''))
   return (
     <>
       <Header title="New circle" />
@@ -145,17 +149,18 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
         })
       }}>
         <label>Circle name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Friends" required /></label>
-        <label>Each person pays (GNOT)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
-        <label>How many people<input type="number" min="2" max="20" value={size} onChange={(e) => setSize(Number(e.target.value))} required /></label>
-        <label>Deposit to join (GNOT)<input type="number" min="0" step="0.01" value={deposit === '' ? amount : deposit} onChange={(e) => setDeposit(e.target.value)} />
-          <small className="hint">Locked for the whole circle. Used if someone misses a payment, and returned at the end.</small></label>
-        <label>Each round lasts
+        <label>How much does each person put in? ($)<input type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+        <label>How often?
           <select value={period} onChange={(e) => setPeriod(Number(e.target.value))}>
-            <option value={120}>2 minutes (demo)</option>
-            <option value={86400}>1 day</option>
-            <option value={604800}>1 week</option>
-            <option value={2592000}>30 days</option>
+            <option value={86400}>Every day</option>
+            <option value={604800}>Every week</option>
+            <option value={2592000}>Every month</option>
+            <option value={120}>Every 2 minutes (demo)</option>
           </select></label>
+        <label>How many people?<input type="number" inputMode="numeric" min="2" max="20" value={size} onChange={(e) => setSize(Number(e.target.value))} required /></label>
+        <p className="sum"><b>{size} people × {money(amt)} {everyText(period).toLowerCase()} = {money(amt * size)} pot each {unitWord(period)}</b> · ends {dateText(endS, nowS)}<br /><small className="hint">Test money, not real money.</small></p>
+        <label>Deposit to join ($)<input type="number" min="0" step="0.01" value={deposit === '' ? amount : deposit} onChange={(e) => setDeposit(e.target.value)} />
+          <small className="hint">Locked for the whole circle. Used if someone misses a payment, and returned at the end.</small></label>
         <label className="check"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Only savers with no missed payments</label>
         <button className="btn big" disabled={busy}>{busy ? 'Please wait…' : 'Create circle'}</button>
       </form>
@@ -369,7 +374,7 @@ export function PayoutMoment({ amount, name, isMe, circleName, onClose }: { amou
       <div className="center payout">
         <p className="hint">{circleName}</p>
         <h2>{isMe ? 'The pot is yours!' : `${name} gets the pot!`}</h2>
-        <div className="bignum"><NumberTicker value={v} decimals={Number.isInteger(v) ? 0 : 2} /> <small>GNOT</small></div>
+        <div className="bignum">$<NumberTicker value={v} decimals={Number.isInteger(v) ? 0 : 2} /> <small>test money</small></div>
         <button className="btn big" onClick={onClose}>Nice!</button>
       </div>
     </Sheet>

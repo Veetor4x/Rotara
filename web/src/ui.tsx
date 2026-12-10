@@ -88,10 +88,19 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
 
 export function Header({ title, back, right }: { title?: string; back?: boolean; right?: ReactNode }) {
   const bal = useContext(Balance)
+  const chip = <span className="chip" title="Test money, not real money">{gnot(bal)} <small>test money</small></span>
+  if (!back) {
+    return (
+      <header className="head2">
+        <h1>{title}</h1>
+        <div className="head-row">{chip}<div className="head-r">{right}</div></div>
+      </header>
+    )
+  }
   return (
     <header className="head">
-      {back ? <a className="roundbtn" href="#/" aria-label="Back">{Icons.back}</a> : <h1>{title}</h1>}
-      <div className="head-r"><span className="chip">{gnot(bal)}</span>{right}</div>
+      <a className="roundbtn" href="#/" aria-label="Back">{Icons.back}</a>
+      <div className="head-r">{chip}{right}</div>
     </header>
   )
 }

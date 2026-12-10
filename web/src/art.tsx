@@ -1,6 +1,6 @@
 import { useId } from 'react'
 import type { Circle } from './chain'
-import { gnot } from './chain'
+import { gnot, scheduleText } from './chain'
 
 // Original card art. Each circle gets one design, chosen from its ID.
 type Design = { bg: string; ink: string; accent: string; pattern: 'burst' | 'confetti' | 'gingham' | 'waves' | 'stamp' | 'gingham2' }
@@ -107,7 +107,7 @@ export function Blob({ addr }: { addr: string }) {
 }
 
 // The poster card itself. Everything inside scales with the card width.
-export type CardData = Pick<Circle, 'id' | 'name' | 'amount' | 'size' | 'full' | 'done' | 'paidCount'> & { members: { addr: string; paid: boolean }[] }
+export type CardData = Pick<Circle, 'id' | 'name' | 'amount' | 'size' | 'full' | 'done' | 'paidCount'> & Partial<Pick<Circle, 'period' | 'deadline' | 'round'>> & { members: { addr: string; paid: boolean }[] }
 export function CircleCard({ c, mini }: { c: CardData; mini?: (addr: string) => React.ReactNode }) {
   const d = designOf(c.id)
   const status = c.done ? 'Finished' : c.full ? `${c.paidCount} of ${c.size} paid` : `${c.members.length} of ${c.size} joined`
@@ -115,7 +115,8 @@ export function CircleCard({ c, mini }: { c: CardData; mini?: (addr: string) => 
     <div className="poster" style={{ background: d.bg, color: d.ink }}>
       <Pattern d={d} />
       <div className="p-top">
-        <h3 className="p-name">{c.name}</h3>
+        <div className="p-namebox"><h3 className="p-name">{c.name}</h3>
+          {c.period ? <div className="p-sched">{scheduleText({ full: c.full, done: c.done, size: c.size, round: c.round ?? 0, deadline: c.deadline ?? 0, period: c.period })}</div> : null}</div>
         <div className="p-pot">{gnot(c.amount * c.size)}</div>
       </div>
       <div className="p-bottom">

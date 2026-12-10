@@ -65,7 +65,7 @@ export async function getBalance(addr: string): Promise<number> {
 
 export function gnot(ugnot: number): string {
   const v = ugnot / UGNOT
-  return `${Number.isInteger(v) ? v : v.toFixed(2).replace(/\.?0+$/, '')} GNOT`
+  return `$${Number.isInteger(v) ? v : v.toFixed(2).replace(/\.?0+$/, '')}`
 }
 
 // Turn chain messages into everyday sentences.
@@ -108,4 +108,33 @@ export function leftText(secs: number): string {
   if (s >= 86400) return `${Math.round(s / 86400)} d`
   if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+// ---- schedule in everyday words ----
+export function everyText(period: number): string {
+  if (period >= 2_000_000) return 'Every month'
+  if (period >= 600_000) return 'Every week'
+  if (period >= 80_000) return 'Every day'
+  return `Every ${Math.max(1, Math.round(period / 60))} minutes`
+}
+export function unitWord(period: number): string {
+  if (period >= 2_000_000) return 'month'
+  if (period >= 600_000) return 'week'
+  if (period >= 80_000) return 'day'
+  return 'round'
+}
+// When the last payout happens (an estimate until the circle is full).
+export function endSeconds(c: { full: boolean; done: boolean; size: number; round: number; deadline: number; period: number }, nowSec: number): number {
+  if (c.full && !c.done) return c.deadline + (c.size - c.round - 1) * c.period
+  return nowSec + c.size * c.period
+}
+export function dateText(sec: number, nowSec: number): string {
+  const d = new Date(sec * 1000)
+  const day = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+  return sec - nowSec < 3 * 86400 ? `${day}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}` : day
+}
+export function scheduleText(c: { full: boolean; done: boolean; size: number; round: number; deadline: number; period: number }): string {
+  if (c.done) return `${everyText(c.period)} · finished`
+  const now = Date.now() / 1000
+  return `${everyText(c.period)} · ends ${dateText(endSeconds(c, now), now)}`
 }

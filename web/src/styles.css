@@ -25,7 +25,8 @@ h2{font-size:22px;font-weight:800;margin:6px 0 8px}
 .poster{position:relative;width:100%;height:100%;border-radius:26px;overflow:hidden;container-type:inline-size;font-family:"Arial Black","Helvetica Neue",Arial,sans-serif}
 .pat{position:absolute;inset:0;width:100%;height:100%}
 .p-top{position:absolute;left:5.5cqw;right:5.5cqw;top:4.5cqw;display:flex;justify-content:space-between;align-items:flex-start;gap:3cqw}
-.p-name{font-size:9.6cqw;line-height:.95;font-weight:900;letter-spacing:-.03em;max-width:70%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.p-namebox{max-width:70%}.p-sched{font-size:3.6cqw;font-weight:800;margin-top:1.4cqw;opacity:.85;white-space:nowrap}
+.p-name{font-size:9.6cqw;line-height:.95;font-weight:900;letter-spacing:-.03em;max-width:100%;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
 .p-pot{font-size:6.2cqw;font-weight:900;white-space:nowrap;padding-top:.6cqw}
 .p-bottom{position:absolute;left:5.5cqw;right:5.5cqw;bottom:4.5cqw;display:flex;justify-content:space-between;align-items:center}
 .p-pill{font-family:"Helvetica Neue",Arial,sans-serif;font-weight:800;font-size:4cqw;padding:1.2cqw 3.4cqw;border-radius:99px}
@@ -126,3 +127,13 @@ select{display:block;width:100%;padding:12px;border-radius:14px;border:1.5px sol
 label.check{display:flex;gap:10px;align-items:center;margin:14px 0}label.check input{width:22px;height:22px}
 small.hint{display:block;font-weight:400;margin-top:4px}
 .members.center-row{justify-content:center}
+
+/* header v3 */
+.head2{padding-top:6px}.head2 h1{margin:6px 0 2px}
+.head-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 12px;flex-wrap:nowrap}
+.chip{white-space:nowrap;flex:none}.chip small{font-weight:600;opacity:.6;font-size:11px;margin-left:2px}
+.head-r{flex:none}
+.sum{background:#f1f1f4;border-radius:14px;padding:12px 14px;margin:14px 0;font-size:16px;line-height:1.35}
+.vs{display:flex;align-items:center;gap:8px;position:relative}
+.vs .roundbtn{margin:0!important}
+form.panel label{margin-bottom:14px}
