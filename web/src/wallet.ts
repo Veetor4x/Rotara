@@ -127,20 +127,20 @@ export async function topUpFromDemo(to: string): Promise<void> {
   throw last
 }
 
-// The shared demo account keeps a helper above ~1.5 test dollars so it can always act.
+// The shared demo account tops a helper up by 0.6 test dollars only when it has under 0.4 (one demo needs about 0.3).
 export async function fundHelper(to: string): Promise<void> {
   const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
   const p = await providerP
   demo.connect(p)
-  if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= 1.5 * UGNOT) return
-  if ((await p.getBalance(await demo.getAddress(), 'ugnot')) < 8 * UGNOT) throw new DemoLowError()
+  if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= 0.4 * UGNOT) return
+  if ((await p.getBalance(await demo.getAddress(), 'ugnot')) < 3 * UGNOT) throw new DemoLowError()
   for (let i = 0; i < 3; i++) {
     try {
-      await demo.transferFunds(to, new Map([['ugnot', 5 * UGNOT]]), TransactionEndpoint.BROADCAST_TX_COMMIT, { gas_wanted: 10_000_000n, gas_fee: `${FEE}ugnot` })
+      await demo.transferFunds(to, new Map([['ugnot', Math.round(0.6 * UGNOT)]]), TransactionEndpoint.BROADCAST_TX_COMMIT, { gas_wanted: 10_000_000n, gas_fee: `${FEE}ugnot` })
       return
     } catch {
       await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500))
-      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= 1.5 * UGNOT) return
+      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= 0.4 * UGNOT) return
     }
   }
 }

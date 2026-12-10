@@ -92,7 +92,7 @@ The demo needs two helper accounts that act automatically: **Good saver** and **
 
 Restore them in any new session without asking anyone: `scripts/restore-keys.sh` (recreates the keys `good`, `risky`, `partner1`, `partner2`, `demo` in a local gnokey keybase). `scripts/seed-history.sh` gives Good saver and Risky their public record on the realm. The deployer key is **not** in the repo: if it is lost, make a new testnet key, set the namespace and redeploy.
 
-If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A demo costs the shared account roughly 2.5 test dollars (mostly network storage fees), so keep it topped up from the deployer.
+If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A demo costs the shared account roughly 2 test dollars: 1.5 welcome money for the visitor (mostly network storage fees) plus about 0.5 to refill the helpers, so keep it topped up from the deployer.
 
 ## Demo account for judges (testnet only)
 
