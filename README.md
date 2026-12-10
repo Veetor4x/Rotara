@@ -11,6 +11,7 @@ Built for the Gnome Tavern hackathon (Gno.land, DoraHacks).
 | **Web app** | https://rotara4u.vercel.app |
 | **Realm on testnet** | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4) |
 | **Rules package** | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle3` |
+| **Demo video** | https://youtu.be/CbyEItUgac0 |
 | Network | Gno testnet Onyx, chain `onyx-1` (`https://rpc.latest.testnets.gno.land:443`) |
 
 Older versions are listed under [Earlier versions](#earlier-versions) at the bottom.
