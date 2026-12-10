@@ -4,14 +4,18 @@
 
 Built for the Gnome Tavern hackathon (Gno.land, DoraHacks).
 
-## Try it
+## Live
 
 | | |
 |---|---|
-| Web app | https://rotara4u.vercel.app |
-| Realm on testnet (used by the app) | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4) |
-| Package (rules) | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle3` |
+| **Web app** | https://rotara4u.vercel.app |
+| **Realm on testnet** | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4) |
+| **Rules package** | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle3` |
 | Network | Gno testnet Onyx, chain `onyx-1` (`https://rpc.latest.testnets.gno.land:443`) |
+
+Older versions are listed under [Earlier versions](#earlier-versions) at the bottom.
+
+## Try it
 
 Open the web app and tap **Try with a test account**. You get a throwaway account with 1 play-GNOT (shares are small: 0.5 GNOT by default). Start a circle, send the invite link (or QR code) to two other browsers, and each person taps **Pay my share**. When the third share arrives, the pot goes to whoever's turn it is, automatically.
 
@@ -86,7 +90,7 @@ You need Go 1.25+, Node 22+, and the Gno tools (`gno`, `gnokey`, `gnodev`) built
 
 ```sh
 # rules + realm tests
-gno test ./p/circle/ ./r/...
+gno test ./p/... ./r/...
 
 # local chain with the realm loaded
 gnodev local .
@@ -106,11 +110,11 @@ The demo needs two helper accounts that act automatically: **Good saver** and **
 
 Restore them in any new session without asking anyone: `scripts/restore-keys.sh` (recreates the keys `good`, `risky`, `partner1`, `partner2`, `demo` in a local gnokey keybase). `scripts/seed-history.sh` gives Good saver and Risky their public record on the realm. The deployer key is **not** in the repo: if it is lost, make a new testnet key, set the namespace and redeploy.
 
-If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A demo costs the shared account roughly 2 test dollars: 1.5 welcome money for the visitor (mostly network storage fees) plus about 0.5 to refill the helpers, so keep it topped up from the deployer.
+If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A demo costs roughly 2.3 test dollars in total (1 welcome money for the visitor, about 1.2 for the helpers, mostly network storage fees), so keep the demo account topped up from the deployer.
 
 ## Demo account for judges (testnet only)
 
-"Try with a test account" makes a throwaway account in your browser and tops it up with 2 play-GNOT (at most twice per account) from a shared **testnet-only demo account**. That demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost. If it runs low, the app says so and points to https://faucet.gno.land.
+"Try with a test account" makes a throwaway account in your browser and tops it up with 1 play-GNOT (at most twice per account) from a shared **testnet-only demo account**. That demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost. If it runs low, the app says so and points to https://faucet.gno.land.
 
 Never use this key, or any key from this repo, anywhere real. No other keys are committed.
 
@@ -144,8 +148,31 @@ Motion effects: coin flies from a payer's face into the pot, the pot flies to th
 ```
 p/circle3/    rules package (deposits, deadlines, offers, voting, next circle) + tests
 r/rotara4/    realm (used by the app) + tests
-p/circle/       first-version rules (kept, not used by the app)
+p/circle/, p/circle2/, r/rotara/, r/rotara3/   earlier versions (source kept, not used by the app)
 web/          React + TypeScript + Vite app
-scripts/      set-namespace.sh, seed-demo.sh
+scripts/      restore-keys.sh, seed-history.sh, set-namespace.sh, testnet-keys.env
 docs/         demo video script, screenshots
 ```
+
+## Maintainer notes
+
+**Reset the demo on a device:** tap **?** (or **Reset demo** in the left sidebar on wide screens), then **Reset demo**, confirm. It clears this device's test account, names, photos and welcome cards. If the page is an old cached copy without that link, clear the site data for rotara4u.vercel.app in the browser settings.
+
+**Reseed fresh helpers** (so Good saver shows exactly "3 done · 0 missed" and Risky "1 done · 1 missed"): every demo adds one missed round to Risky, because the helpers are shared.
+1. Make two new testnet keys (`gnokey generate`), put them in `scripts/testnet-keys.env` (`GOOD_MNEMONIC`, `RISKY_MNEMONIC`) and in `web/.env.production` (`VITE_GOOD_MNEMONIC`, `VITE_RISKY_MNEMONIC`). Put their addresses in `web/src/contacts.ts` (`KNOWN`).
+2. `scripts/restore-keys.sh /tmp/seedkeys`, fund the new helpers (about 20 test GNOT each) from the deployer, move the old helpers' leftover funds back to the demo account.
+3. `SEEDKEYS=/tmp/seedkeys scripts/seed-history.sh` (about 8 minutes), then redeploy the web app.
+
+**Plan for 17 Dec (final clean deploy):**
+1. After the last feature change, deploy a final clean realm (new path, for example `rotara5`) so its public page has no test circles.
+2. Fresh helpers again (steps above), seeded on the new realm.
+3. Update every link: `web/.env.production`, `web/.env.example`, this README (Live box), `docs/DEMO_SCRIPT.md`, `scripts/seed-history.sh`.
+4. Redeploy the web app and run one full live demo (ask to join, helpers vote, pay, offer, settle).
+
+## Earlier versions
+
+A deployed realm cannot be edited, so every change to the rules needed a new path. These are kept in the repo as source only; the app does not use them.
+
+- `p/circle` + `r/rotara` (v1): plain circles, no deposits.
+- `p/circle2` + `r/rotara2` (v2): deposits, deadlines, offers to take less, saver records.
+- `r/rotara3` (v2.1): same rules, plus the "New saver" badge and the per-visitor demo circle.

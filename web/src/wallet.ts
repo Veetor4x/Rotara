@@ -144,3 +144,12 @@ export async function fundHelper(to: string, min = 0.4, amount = 0.6): Promise<v
     }
   }
 }
+
+// Clears everything this device remembers (test account, names, photos, welcome cards) and starts from zero.
+export function resetDemo() {
+  if (!confirm('Reset the demo? This clears this device\'s test account, names, photos and welcome cards, and starts fresh.')) return
+  Object.keys(localStorage).filter((k) => k.startsWith('rotara.')).forEach((k) => localStorage.removeItem(k))
+  sessionStorage.clear()
+  location.hash = ''
+  location.reload()
+}

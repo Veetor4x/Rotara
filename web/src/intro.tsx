@@ -41,6 +41,8 @@ function Example() {
   )
 }
 
+import { resetDemo } from './wallet'
+
 export function Intro({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0)
   const last = 2
@@ -68,7 +70,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
         <div className="intro wide" role="dialog" aria-modal="true" aria-label="What is Rotara?" onClick={(e) => e.stopPropagation()}>
           <div className="intro-top"><b>What is Rotara?</b><button className="roundbtn" aria-label="Close" onClick={onClose}>✕</button></div>
           <div className="intro-cols">{cards.map((c, k) => <section key={k} className="intro-card boxed">{c}</section>)}</div>
-          <div className="intro-foot"><button className="btn big" autoFocus onClick={onClose}>Try it</button></div>
+          <div className="intro-foot"><button className="btn big" autoFocus onClick={onClose}>Try it</button><button className="linkbtn" onClick={resetDemo}>Reset demo</button></div>
         </div>
       </motion.div>
     )
@@ -92,6 +94,7 @@ export function Intro({ onClose }: { onClose: () => void }) {
         {i < last
           ? <button className="btn big" onClick={() => setI(i + 1)}>Next</button>
           : <button className="btn big" onClick={onClose}>Try it</button>}
+        <button className="linkbtn" onClick={resetDemo}>Reset demo</button>
       </div>
     </motion.div>
   )

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { friendlyError, getBalance, gnot, listCircles, type Circle } from './chain'
 import { loadContacts, saveContact, displayName, KNOWN, type Contact } from './contacts'
-import { connectDemo, DemoLowError, topUpFromDemo, type Wallet } from './wallet'
+import { connectDemo, DemoLowError, resetDemo, topUpFromDemo, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
 import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
 import { UGNOT } from './config'
@@ -139,6 +139,7 @@ export default function App() {
             <button className={onNew ? 'on' : ''} onClick={() => go('#/new')}>{Icons.plus}New circle</button>
             <button onClick={() => setIntro(true)}><span className="qmark">?</span>How it works</button>
           </nav>
+          <button className="linkbtn side-reset" onClick={resetDemo}>Reset demo</button>
           <div className="side-bal"><span className="chip">{gnot(balance)} <small>test money</small></span></div>
         </aside>
         <main className="page">
