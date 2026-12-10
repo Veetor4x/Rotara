@@ -73,6 +73,16 @@ Deploying under your own address: `scripts/set-namespace.sh <your g1 address>` r
 
 Never use this key, or any key from this repo, anywhere real. No other keys are committed.
 
+## Design and credits
+
+The app uses a light-grey wallet look with poster-style circle cards. Each circle gets one card design (colour plus pattern) picked from its ID, so it never changes. The card art (starbursts, confetti squiggles, gingham, waves, stamp edges) and the blob avatars (green starburst, blue ghost, orange blob) are **original SVG drawings made for this project**.
+
+Third-party code actually used (both allow reuse):
+- [Motion](https://motion.dev) (`motion`, MIT): card stack/fan/grid animations, the card-to-page transition, sheets.
+- [canvas-confetti](https://github.com/catdad/canvas-confetti) (ISC): the payout confetti.
+
+The number ticker, card stack layouts, avatar row and view switcher are small in-house components that follow common patterns from UI galleries such as Magic UI and React Bits. **No code was copied from magicui.design, ui.aceternity.com, reactbits.dev, 21st.dev, uiverse.io or motionsites.ai** (the build environment could not reach them, and their licenses vary per component). Animations respect the system "reduce motion" setting.
+
 ## Status and limits (honest list)
 
 - Tested: rules (unit tests), realm with real coin movement (unit tests, local chain, and a real 3-person circle on Onyx), and the live web app end to end in a phone-sized browser.
@@ -89,4 +99,5 @@ p/circle/     rules package + tests
 r/rotara/     realm (create, join, pay, payout, Render) + tests
 web/          React + TypeScript + Vite app
 scripts/      set-namespace.sh
+docs/         demo video script, screenshots
 ```

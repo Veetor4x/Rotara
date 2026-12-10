@@ -1,0 +1,307 @@
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
+import { animate } from 'motion'
+import { friendlyError, gnot, listCircles, type Circle } from './chain'
+import { displayName, type Contact } from './contacts'
+import { CircleCard, type CardData } from './art'
+import { Avatar, Guide, Header, Icons, Progress, Qr, Sheet } from './ui'
+import { NumberTicker, reducedMotion, shared, useWidth } from './bits'
+import { connectAdena, connectDemo, hasAdena, type Wallet } from './wallet'
+import { UGNOT } from './config'
+
+export const go = (h: string) => { location.hash = h }
+type Common = { me: string; contacts: Record<string, Contact> }
+type Act = (f: () => Promise<void>, ok?: string) => Promise<void>
+
+const minis = (contacts: Record<string, Contact>, me: string) => (addr: string) =>
+  <Avatar addr={addr} contacts={contacts} me={me} size={26} label={false} />
+
+// ---------------- Home ----------------
+export type View = 'stack' | 'list' | 'fan' | 'grid'
+const VIEWS: { id: View; label: string }[] = [
+  { id: 'stack', label: 'Stack' }, { id: 'list', label: 'List' }, { id: 'fan', label: 'Fan' }, { id: 'grid', label: 'Grid' },
+]
+
+function layout(view: View, n: number, W: number, H: number) {
+  const pos: { x: number; y: number; r: number; s: number }[] = []
+  let h = H
+  for (let i = 0; i < n; i++) {
+    if (view === 'stack') pos.push({ x: 0, y: i * Math.min(H * 0.46, 84), r: 0, s: 1 })
+    else if (view === 'list') pos.push({ x: 0, y: i * (H + 14), r: 0, s: 1 })
+    else if (view === 'fan') pos.push({ x: ((i * 5) % 7 - 3) * 6, y: 14 + i * H * 0.4, r: ((i * 7) % 5 - 2) * 3 + (i % 2 ? 2 : -2), s: 0.95 })
+    else {
+      const s = (W - 12) / 2 / W, cw = W * s, ch = H * s
+      const gx = (i % 2) * (cw + 12), gy = Math.floor(i / 2) * (ch + 12)
+      pos.push({ x: gx - (W - cw) / 2, y: gy - (H - ch) / 2, r: 0, s })
+    }
+  }
+  if (n) {
+    if (view === 'stack') h = (n - 1) * Math.min(H * 0.46, 84) + H
+    else if (view === 'list') h = n * (H + 14) - 14
+    else if (view === 'fan') h = (n - 1) * H * 0.4 + H + 28
+    else { const s = (W - 12) / 2 / W; h = Math.ceil(n / 2) * (H * s + 12) - 12 }
+  }
+  return { pos, h }
+}
+
+export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView }:
+  { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; view: View; setView: (v: View) => void } & Common) {
+  const mine = circles.filter((c) => c.members.some((m) => m.addr === me))
+  const [ref, W] = useWidth<HTMLDivElement>()
+  const H = Math.round(W * 0.56)
+  const { pos, h } = useMemo(() => layout(view, mine.length, W, H), [view, mine.length, W, H])
+  const [menu, setMenu] = useState(false)
+  const mini = minis(contacts, me)
+  return (
+    <>
+      <Header title="Circles" right={
+        <div className="vs">
+          <button className="roundbtn dark" aria-label="Change view" onClick={() => setMenu(!menu)}>{Icons[view]}</button>
+          {menu && (<>
+            <div className="vs-back" onClick={() => setMenu(false)} />
+            <div className="vs-menu" role="menu">
+              {VIEWS.map((v) => (
+                <button key={v.id} role="menuitem" className={v.id === view ? 'on' : ''} onClick={() => { setView(v.id); setMenu(false) }}>{Icons[v.id]}{v.label}</button>
+              ))}
+            </div>
+          </>)}
+        </div>
+      } />
+      {!guideOff && <Guide onClose={closeGuide} />}
+      {!loaded && <p className="center hint">Loading…</p>}
+      {loaded && mine.length === 0 && (
+        <section className="panel center">
+          <h2>No circles yet</h2>
+          <p className="hint">Start one, or open an invite link from a friend.</p>
+          <button className="btn" onClick={() => go('#/new')}>New circle</button>
+        </section>
+      )}
+      <motion.div className="cards" ref={ref} initial={false} animate={{ height: h }} transition={{ type: 'spring', stiffness: 260, damping: 30 }}>
+        {mine.map((c, i) => (
+          <motion.div key={c.id} className="slot" role="button" tabIndex={0} aria-label={`Open ${c.name}`}
+            style={{ width: W, height: H, zIndex: i }}
+            initial={false}
+            animate={{ x: pos[i].x, y: pos[i].y, rotate: pos[i].r, scale: pos[i].s }}
+            transition={{ type: 'spring', stiffness: 260, damping: 28 }}
+            whileTap={{ scale: pos[i].s * 0.98 }}
+            onClick={(e) => { shared.rect = e.currentTarget.getBoundingClientRect(); go(`#/c/${c.id}`) }}
+            onKeyDown={(e) => { if (e.key === 'Enter') go(`#/c/${c.id}`) }}>
+            <CircleCard c={c} mini={mini} />
+          </motion.div>
+        ))}
+      </motion.div>
+    </>
+  )
+}
+
+// ---------------- New circle ----------------
+export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[]; busy: boolean; act: Act; wallet: Wallet; me: string }) {
+  const [name, setName] = useState('')
+  const [amount, setAmount] = useState('1')
+  const [size, setSize] = useState(3)
+  const nextId = circles.length
+  const preview: CardData = { id: nextId, name: name || 'Your circle', amount: Math.round((parseFloat(amount) || 0) * UGNOT), size, full: false, done: false, paidCount: 0, members: [{ addr: me, paid: false }] }
+  return (
+    <>
+      <Header title="New circle" />
+      <div className="hero"><CircleCard c={preview} /></div>
+      <form className="panel" onSubmit={(e) => {
+        e.preventDefault()
+        const ug = Math.round(parseFloat(amount) * UGNOT)
+        act(async () => {
+          await wallet.call('CreateCircle', [name, String(ug), String(size)])
+          const all = await listCircles()
+          const created = all.filter((c) => c.members[0]?.addr === me).pop()
+          if (created) go(`#/c/${created.id}`)
+        })
+      }}>
+        <label>Circle name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Friends" required /></label>
+        <label>Each person pays (GNOT)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
+        <label>How many people<input type="number" min="2" max="20" value={size} onChange={(e) => setSize(Number(e.target.value))} required /></label>
+        <button className="btn big" disabled={busy}>{busy ? 'Please wait…' : 'Create circle'}</button>
+      </form>
+    </>
+  )
+}
+
+// ---------------- Circle page ----------------
+function Hero({ circle, contacts, me }: { circle: Circle } & Common) {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const r = shared.rect, el = ref.current
+    const t = setTimeout(() => { shared.rect = null }, 700)
+    if (!r || !el || reducedMotion()) return () => clearTimeout(t)
+    const f = el.getBoundingClientRect()
+    if (!f.width) return () => clearTimeout(t)
+    const s = r.width / f.width
+    const dx = r.left + r.width / 2 - (f.left + f.width / 2)
+    const dy = r.top + r.height / 2 - (f.top + f.height / 2)
+    const a = animate(el, { x: [dx, 0], y: [dy, 0], scale: [s, 1] }, { type: 'spring', stiffness: 240, damping: 28 })
+    return () => { a.stop(); clearTimeout(t) }
+  }, [])
+  return <div ref={ref} className="hero"><CircleCard c={circle} mini={minis(contacts, me)} /></div>
+}
+
+function Act3({ icon, label, onClick, disabled }: { icon: React.ReactNode; label: string; onClick?: () => void; disabled?: boolean }) {
+  return <button className="act" disabled={disabled} onClick={onClick}>{icon}<span>{label}</span></button>
+}
+
+export function CircleScreen({ circle, me, contacts }: { circle: Circle } & Common) {
+  const mine = circle.members.find((m) => m.addr === me)
+  const link = `${location.origin}${location.pathname}#/join/${circle.id}`
+  const live = circle.full && !circle.done
+  const [sheet, setSheet] = useState<'invite' | 'turn' | null>(null)
+  const turnName = circle.turn ? displayName(circle.turn, contacts, me) : '—'
+  const sub = circle.done ? 'Finished' : live ? `Round ${circle.round + 1} of ${circle.size}` : 'Waiting for people'
+  const free = circle.size - circle.members.length
+  const slots: (typeof circle.members[number] | null)[] = [...circle.members, ...Array.from({ length: free }, () => null)]
+  return (
+    <>
+      <Header back />
+      <Hero {...{ circle, contacts, me }} />
+      <h2 className="ctitle">{circle.name}</h2>
+      <p className="csub">{sub} · Pot {gnot(circle.amount * circle.size)}</p>
+      <div className="acts">
+        {!mine
+          ? <Act3 icon={Icons.rings} label="Join" disabled={free <= 0} onClick={() => go(`#/join/${circle.id}`)} />
+          : <Act3 icon={Icons.coin} label={mine.paid && live ? 'Paid ✓' : 'Pay my share'} disabled={!live || mine.paid} onClick={() => go(`#/pay/${circle.id}`)} />}
+        <Act3 icon={Icons.invite} label="Invite" onClick={() => setSheet('invite')} />
+        <Act3 icon={Icons.crown} label="Whose turn" onClick={() => setSheet('turn')} />
+      </div>
+      {live && <Progress done={circle.paidCount} total={circle.size} />}
+      <div className="members">
+        {slots.map((m, i) => m
+          ? <Avatar key={m.addr} addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr} />
+          : <div key={'e' + i} className="tile"><div className="avatar empty" style={{ width: 64, height: 64, borderRadius: 22 }}>?</div><div className="tname">Waiting</div></div>)}
+      </div>
+      <section className="info">
+        <div><span>Your share</span><b>{gnot(circle.amount)}</b></div>
+        <div><span>Pot</span><b>{gnot(circle.amount * circle.size)}</b></div>
+        <div><span>Next payout to</span><b>{live ? turnName : '—'}</b></div>
+        <div><span>Rounds left</span><b>{circle.done ? 0 : circle.size - circle.round}</b></div>
+      </section>
+      <AnimatePresence>
+        {sheet === 'invite' && (
+          <Sheet onClose={() => setSheet(null)}>
+            <h2 className="center">Invite friends</h2>
+            <div className="center"><Qr text={link} /><code className="link">{link}</code></div>
+            <button className="btn" onClick={() => (navigator.share ? navigator.share({ title: circle.name, url: link }) : navigator.clipboard?.writeText(link))}>Share invite</button>
+          </Sheet>
+        )}
+        {sheet === 'turn' && (
+          <Sheet onClose={() => setSheet(null)}>
+            <h2 className="center">Whose turn</h2>
+            {live ? (
+              <div className="center">
+                <Avatar addr={circle.turn} contacts={contacts} me={me} size={96} crown />
+                <p>{circle.turn === me ? 'It is your turn!' : `It is ${turnName}'s turn.`} When everyone has paid, they get the pot of <b>{gnot(circle.amount * circle.size)}</b>.</p>
+              </div>
+            ) : <p className="center hint">{circle.done ? 'Everyone has had a turn.' : 'The first turn starts when the circle is full.'}</p>}
+            <button className="btn ghost" onClick={() => setSheet(null)}>Close</button>
+          </Sheet>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
+
+// ---------------- Pay / Join ----------------
+export function PayScreen({ circle, me, contacts, busy, act, wallet }: { circle: Circle; busy: boolean; act: Act; wallet: Wallet } & Common) {
+  const mine = circle.members.find((m) => m.addr === me)
+  const [done, setDone] = useState<string | null>(null)
+  const youWin = circle.turn === me
+  return (
+    <>
+      <Header back />
+      <div className="hero"><CircleCard c={circle} mini={minis(contacts, me)} /></div>
+      {done ? (
+        <section className="panel center">
+          <h2>{done}</h2>
+          <button className="btn big" onClick={() => go(`#/c/${circle.id}`)}>Back to circle</button>
+        </section>
+      ) : (
+        <section className="panel center">
+          <p>Round {circle.round + 1} of {circle.size}. {circle.paidCount} of {circle.size} have paid.{circle.turn && <> The pot goes to <b>{displayName(circle.turn, contacts, me)}</b>.</>}</p>
+          <button className="btn huge" disabled={busy || !mine || mine.paid || !circle.full || circle.done}
+            onClick={() => act(async () => {
+              await wallet.call('Pay', [String(circle.id)], circle.amount)
+              setDone(circle.paidCount + 1 === circle.size && youWin ? `You paid ${gnot(circle.amount)} and the whole pot is yours!` : `You paid ${gnot(circle.amount)}. Thank you!`)
+            })}>
+            {busy ? 'Please wait…' : mine?.paid ? 'You already paid' : `Pay my share · ${gnot(circle.amount)}`}
+          </button>
+          {!mine && <p className="error">You are not in this circle.</p>}
+        </section>
+      )}
+    </>
+  )
+}
+
+export function JoinScreen({ circle, me, contacts, busy, act, wallet }: { circle: Circle; busy: boolean; act: Act; wallet: Wallet } & Common) {
+  const already = circle.members.some((m) => m.addr === me)
+  return (
+    <>
+      <Header back />
+      <div className="hero"><CircleCard c={circle} mini={minis(contacts, me)} /></div>
+      <section className="panel center">
+        <h2>Join “{circle.name}”?</h2>
+        <p>{circle.size} people · {gnot(circle.amount)} each round · the pot is {gnot(circle.amount * circle.size)}</p>
+        {already ? (
+          <button className="btn big" onClick={() => go(`#/c/${circle.id}`)}>You are in. Open circle</button>
+        ) : circle.members.length >= circle.size ? (
+          <p className="error">This circle is full.</p>
+        ) : (
+          <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Join', [String(circle.id)]); go(`#/c/${circle.id}`) })}>
+            {busy ? 'Please wait…' : 'Join this circle'}
+          </button>
+        )}
+      </section>
+    </>
+  )
+}
+
+// ---------------- Payout moment ----------------
+export function PayoutMoment({ amount, name, isMe, circleName, onClose }: { amount: number; name: string; isMe: boolean; circleName: string; onClose: () => void }) {
+  const v = amount / UGNOT
+  return (
+    <Sheet onClose={onClose}>
+      <div className="center payout">
+        <p className="hint">{circleName}</p>
+        <h2>{isMe ? 'The pot is yours!' : `${name} gets the pot!`}</h2>
+        <div className="bignum"><NumberTicker value={v} decimals={Number.isInteger(v) ? 0 : 2} /> <small>GNOT</small></div>
+        <button className="btn big" onClick={onClose}>Nice!</button>
+      </div>
+    </Sheet>
+  )
+}
+
+// ---------------- Welcome / money note ----------------
+const DEMO_CARDS: CardData[] = [
+  { id: 0, name: 'Family', amount: 1_000_000, size: 5, full: true, done: false, paidCount: 3, members: [] },
+  { id: 3, name: 'Trip fund', amount: 2_000_000, size: 4, full: true, done: false, paidCount: 1, members: [] },
+  { id: 1, name: 'Friends', amount: 1_000_000, size: 3, full: true, done: false, paidCount: 2, members: [] },
+]
+export function Welcome({ onWallet }: { onWallet: (w: Wallet) => void }) {
+  const [err, setErr] = useState('')
+  const rot = [-7, 5, -2], y = [0, 46, 94]
+  return (
+    <div className="page welcome">
+      <h1 className="big">Rotara</h1>
+      <p className="lead">Save together with friends. Everyone pays a little each round, and one person takes the whole pot, until everyone has had a turn.</p>
+      <div className="demo-fan">
+        {DEMO_CARDS.map((c, i) => (
+          <div key={c.id} className="demo-card" style={{ transform: `translateY(${y[i]}px) rotate(${rot[i]}deg)`, zIndex: i }}><CircleCard c={c} /></div>
+        ))}
+      </div>
+      {hasAdena() && (
+        <button className="btn big" onClick={async () => {
+          try { const w = await connectAdena(); localStorage.setItem('rotara.wallet', 'adena'); onWallet(w) } catch (e) { setErr(friendlyError(e)) }
+        }}>Connect my wallet</button>
+      )}
+      <button className={'btn big' + (hasAdena() ? ' ghost' : '')} onClick={async () => {
+        localStorage.setItem('rotara.wallet', 'demo'); onWallet(await connectDemo())
+      }}>Try with a test account</button>
+      <p className="hint center">A test account uses play money only.</p>
+      {err && <p className="error center">{err}</p>}
+    </div>
+  )
+}
