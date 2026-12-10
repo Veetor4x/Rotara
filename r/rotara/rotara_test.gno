@@ -10,7 +10,7 @@ import (
 	"gno.land/p/nt/ufmt/v0"
 )
 
-const realmPath = "gno.land/r/rotara/rotara"
+const realmPath = "gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara"
 
 var (
 	alice = testutils.TestAddress("alice")

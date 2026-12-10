@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"gno.land/p/rotara/circle"
+	"gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle"
 )
 
 const denom = "ugnot" // 1 GNOT = 1,000,000 ugnot
@@ -99,7 +99,7 @@ func Render(path string) string {
 	}
 	id, err := strconv.Atoi(path)
 	if err != nil || id < 0 || id >= len(circles) {
-		return "# Circle not found\n\n[Back to all circles](/r/rotara/rotara)\n"
+		return "# Circle not found\n\n[Back to all circles](/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara)\n"
 	}
 	return renderCircle(id, circles[id])
 }
@@ -117,7 +117,7 @@ func renderList() string {
 		} else if c.IsFull() {
 			state = "round " + strconv.Itoa(c.Round()+1) + " of " + strconv.Itoa(c.Size())
 		}
-		out += "- [" + c.Name() + "](/r/rotara/rotara:" + strconv.Itoa(i) + ") — " +
+		out += "- [" + c.Name() + "](/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara:" + strconv.Itoa(i) + ") — " +
 			gnot(c.Amount()) + " each, " + state + "\n"
 	}
 	return out

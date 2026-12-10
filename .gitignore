@@ -155,3 +155,12 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# never commit keys
+.rotara-keys/
+*.mnemonic
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
