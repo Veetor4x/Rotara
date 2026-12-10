@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { friendlyError, getBalance, gnot, listCircles, type Circle } from './chain'
-import { loadContacts, saveContact, displayName, type Contact } from './contacts'
+import { loadContacts, saveContact, displayName, KNOWN, type Contact } from './contacts'
 import { connectDemo, DemoLowError, topUpFromDemo, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
 import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
@@ -108,7 +108,8 @@ export default function App() {
 
   const stranger = useMemo(() => {
     if (route[0] !== 'c' || !circle || !me) return undefined
-    return circle.members.find((m) => m.addr !== me && !contacts[m.addr]?.asked)?.addr
+    if (!circle.members.some((m) => m.addr === me)) return undefined
+    return circle.members.find((m) => m.addr !== me && !KNOWN[m.addr] && !contacts[m.addr]?.asked)?.addr
   }, [circle, me, contacts, route])
   const updateContact = (addr: string, c: Contact) => setContacts(saveContact(addr, c))
 
