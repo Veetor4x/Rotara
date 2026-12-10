@@ -9,25 +9,39 @@ Built for the Gnome Tavern hackathon (Gno.land, DoraHacks).
 | | |
 |---|---|
 | Web app | https://rotara4u.vercel.app |
-| Realm on testnet (used by the app) | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara3`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara3) |
-| Package (v2 rules) | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle2` |
+| Realm on testnet (used by the app) | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4) |
+| Package (rules) | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle3` |
 | Network | Gno testnet Onyx, chain `onyx-1` (`https://rpc.latest.testnets.gno.land:443`) |
 
-Open the web app and tap **Try with a test account**. You get a throwaway account with 2 play-GNOT (shares are small: 0.5 GNOT by default). Start a circle, send the invite link (or QR code) to two other browsers, and each person taps **Pay my share**. When the third share arrives, the pot goes to whoever's turn it is, automatically.
+Open the web app and tap **Try with a test account**. You get a throwaway account with 1 play-GNOT (shares are small: 0.5 GNOT by default). Start a circle, send the invite link (or QR code) to two other browsers, and each person taps **Pay my share**. When the third share arrives, the pot goes to whoever's turn it is, automatically.
 
-On the Home screen, **Open the demo circle** makes a brand-new circle for you (about 30 seconds) with two helper accounts: **Good saver** (3 done · 0 missed, pays on time) and **Risky** (1 done · 1 missed, offers to take less, then skips paying). After the 2-minute round, tap **Settle round** and watch Risky's deposit cover the missing share. Every visit gets a fresh circle, with tiny amounts ($0.1 share, $0.1 deposit).
+On the Home screen, **Open the demo circle** makes a brand-new circle (about 30 seconds) with two helper accounts: **Good saver** (3 done · 0 missed, pays on time) and **Risky** (1 done · 1 missed, offers to take less, then skips paying). You **ask to join** and watch the helpers vote yes a few seconds apart. After the 2-minute round, tap **Settle round** and watch Risky's deposit cover the missing share. Every visit gets a fresh circle, with tiny amounts ($0.1 share, $0.1 deposit).
 
 ## How it works
 
-- Anyone can **create a circle**: a name, a share amount, and 2 to 20 people. The creator joins automatically.
-- Others **join** until it is full. Join order is payout order.
+- Anyone can **create a circle**: a name, a share amount, and 2 to 20 people. The creator is the first member.
+- Others **ask to join** and the members vote (see below) until it is full. Join order is payout order.
 - Each round, every member **pays exactly one share** in GNOT. The realm holds the coins.
 - When the last share of the round arrives, the realm **sends the whole pot** to whoever's turn it is, resets the round, and moves to the next person.
 - After everyone has had a turn, the circle is finished.
 
-Refused with a clear message: paying twice in a round, wrong amount or coin, paying from outside the circle, joining a full circle, paying before the circle is full or after it finished.
+Refused with a clear message: paying twice in a round, wrong amount or coin, paying from outside the circle, joining a circle that has started, paying before the circle is full or after it finished.
 
-The realm's **Render page** (open the realm link above, or `…/rotara3:0` for one circle) shows the pot, "X of Y paid", who has paid, whose turn it is, and the round number.
+The realm's **Render page** (open the realm link above, or `…/rotara4:0` for one circle) shows the pot, "X of Y paid", who has paid, whose turn it is, and the round number.
+
+## Joining by vote (v3)
+
+No single gatekeeper. The invite link now means **Ask to join**.
+
+- The newcomer sends the deposit with the request. The realm holds it.
+- **Every current member** votes Yes or No. **All** must say Yes to let the newcomer in. A single No rejects. The creator has no extra power (their vote counts like anyone's).
+- In a brand-new circle the creator is the only member, so their Yes admits the first joiner. From then on, the new member's vote counts too (a newcomer who asked earlier also needs the new member's Yes).
+- The creator picks the **vote window** (default 24 hours, demo 2 minutes). With no full Yes in time the request expires and the deposit is refunded. The refund is sent by whoever touches the circle next: the requester's own app triggers it automatically, and anyone can call `Sweep`.
+- **No joining after the circle has started** (every seat is taken, round 1 begins). Requests still waiting at that moment are refunded.
+- **Start next circle**: when a circle ends, a member starts the next one (same share, deposit and round length, size can grow). Everyone from the old circle confirms their seat by locking the deposit, with no vote. Their seats are held for one vote window. Newcomers go through the vote.
+- Votes are final: a member votes once on each request.
+
+Limit: the vote only keeps strangers out, it cannot prove who a person is. Members who are friends of the requester can still vote Yes for the wrong reasons.
 
 ## Deposits, offers and saver records (v2)
 
@@ -54,14 +68,14 @@ The realm's **Render page** (open the realm link above, or `…/rotara3:0` for o
 Web app (React + TS + Vite)  ->  wallet (Adena, or in-browser test account)
         |                               |
         |  reads (RPC)                  v  signed calls
-        +------------------>  realm  r/<namespace>/rotara3  (holds coins, pays the pot)
+        +------------------>  realm  r/<namespace>/rotara4  (holds coins, pays the pot)
                                         |
                                         v
                               package p/<namespace>/circle   (all the rules, no coins)
 ```
 
 - `p/circle/` is pure rules: joining, paying, turn order, payout. It never touches money, so it is easy to test.
-- `p/circle2/` holds the v2 rules (deposits, deadlines, offers) and returns the payments and record events; `r/rotara3/` wraps them, checks the coins sent with each call, and sends the pot with the banker.
+- `p/circle3/` holds the rules (deposits, deadlines, offers, joining by vote, next circle) and returns the payments and record events; `r/rotara4/` wraps them, checks the coins sent with each call, and sends the pot with the banker.
 - `web/` talks to the realm over RPC. Names and photos for people are stored **only in the phone's local storage**. The chain stores addresses and amounts only, and never photos.
 
 Money is `ugnot` (1 GNOT = 1,000,000 ugnot). One currency, on purpose.
@@ -128,8 +142,8 @@ Motion effects: coin flies from a payer's face into the pot, the pot flies to th
 ## Repo layout
 
 ```
-p/circle2/    v2 rules package (deposits, deadlines, offers) + tests
-r/rotara3/    realm (used by the app) + tests
+p/circle3/    rules package (deposits, deadlines, offers, voting, next circle) + tests
+r/rotara4/    realm (used by the app) + tests
 p/circle/       first-version rules (kept, not used by the app)
 web/          React + TypeScript + Vite app
 scripts/      set-namespace.sh, seed-demo.sh

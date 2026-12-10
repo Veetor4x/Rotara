@@ -8,6 +8,13 @@ export type Member = {
   missedHere: number; defaultedHere: boolean
   done: number; onTime: number; late: number; missed: number; defaulted: number
 }
+export type Req = {
+  addr: string; deposit: number; deadline: number
+  status: 'pending' | 'admitted' | 'rejected' | 'expired' | 'cancelled' | 'closed'
+  yes: string[]; no: string[]; done: number; missed: number
+}
+// A request whose vote time is over counts as expired even before the refund has been sent.
+export const reqState = (r: Req, nowSec: number): Req['status'] => (r.status === 'pending' && nowSec > r.deadline ? 'expired' : r.status)
 export type Circle = {
   id: number
   name: string
@@ -23,6 +30,11 @@ export type Circle = {
   paidCount: number
   turn: string
   members: Member[]
+  voteWindow: number // seconds a request to join stays open
+  carryUntil: number // seats are held for returning members until then
+  from: number // earlier circle this one continues, or -1
+  carry: string[] // members of the earlier circle
+  requests: Req[]
 }
 
 // The public node sometimes stalls a request: time out and retry instead of hanging.
@@ -45,7 +57,7 @@ export const providerP = makeProvider()
 export async function listCircles(): Promise<Circle[]> {
   const out = await (await providerP).getRenderOutput(REALM_PATH, 'data')
   const all = JSON.parse(out) as Circle[]
-  all.forEach((c) => registerMembers(c.members.map((m) => m.addr)))
+  all.forEach((c) => registerMembers([...c.members.map((m) => m.addr), ...c.requests.map((r) => r.addr)]))
   return all
 }
 
@@ -88,6 +100,15 @@ const FRIENDLY: [string, string][] = [
   ['no missed payments', 'This circle only accepts savers with no missed payments.'],
   ['right amount', 'Please send the right amount.'],
   ['insufficient', 'Not enough money in your wallet.'],
+  ['already started', 'This circle has already started, so no one else can join.'],
+  ['you already asked', 'You already asked to join this circle.'],
+  ['no open request', 'That request is no longer open.'],
+  ['already voted', 'You already voted on this.'],
+  ['every seat is taken', 'Every seat is taken or held for returning members.'],
+  ['only members of the finished', 'Only members of the finished circle can rejoin this way.'],
+  ['at least as many seats', 'The next circle needs at least as many seats as the last one.'],
+  ['has not finished', 'That circle has not finished yet.'],
+  ['vote time', 'Voting time must be between 10 seconds and 30 days.'],
   ['rejected', 'You cancelled that.'],
 ]
 

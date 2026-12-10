@@ -12,6 +12,7 @@ import { UGNOT } from './config'
 import { DEMO_STEPS, startDemo } from './demo'
 import { DemoLowError } from './wallet'
 import { KNOWN } from './contacts'
+import { ConfirmSeat, NextCircle, VotePanels } from './vote'
 
 export const go = (h: string) => { location.hash = h }
 type Common = { me: string; contacts: Record<string, Contact> }
@@ -83,7 +84,7 @@ function layoutWide(view: View, n: number, W: number, cw: number, ch: number, bp
 
 export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView, onHelp, wallet }:
   { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; onHelp: () => void; wallet: Wallet; view: View; setView: (v: View) => void } & Common) {
-  const mineAll = circles.filter((c) => c.members.some((m) => m.addr === me))
+  const mineAll = circles.filter((c) => c.members.some((m) => m.addr === me) || c.requests.some((r) => r.addr === me && r.status === 'pending'))
   // Swiping the front card sends it to the back of the pile (own implementation in the style of React Bits' Stack).
   const [spin, setSpin] = useState(0)
   const mine = useMemo(() => {
@@ -165,7 +166,7 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
       {wallet.kind === 'demo' && (
         <section className="panel demo-link">
           <b>See a demo circle</b>
-          <p className="hint">We make a fresh circle just for you with two helpers: <b>Good saver</b> (pays on time) and <b>Risky</b> (offers to take less, then skips paying). After 2 minutes, tap <b>Settle round</b> and watch Risky's deposit cover the missing share.</p>
+          <p className="hint">We make a fresh circle with two helpers: <b>Good saver</b> (pays on time) and <b>Risky</b> (offers to take less, then skips paying). You ask to join and watch them vote yes. After 2 minutes, tap <b>Settle round</b> and watch Risky's deposit cover the missing share.</p>
           {demoStep >= 0 ? (
             <p className="demo-progress" role="status"><b>{DEMO_STEPS[demoStep]}…</b> <span className="hint">({demoStep + 1} of {DEMO_STEPS.length}, about 30 seconds)</span></p>
           ) : (
@@ -186,6 +187,7 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
   const [deposit, setDeposit] = useState('')
   const [period, setPeriod] = useState(wallet.kind === 'demo' ? 120 : 604800)
   const [clean, setClean] = useState(false)
+  const [voteSecs, setVoteSecs] = useState(wallet.kind === 'demo' ? 120 : 86400)
   const [size, setSize] = useState(3)
   const nextId = circles.length
   const preview: CardData = { id: nextId, name: name || 'Your circle', amount: Math.round((parseFloat(amount) || 0) * UGNOT), size, full: false, done: false, paidCount: 0, period, deadline: 0, round: 0, members: [{ addr: me, paid: false }] }
@@ -206,7 +208,7 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
         const ug = Math.round(parseFloat(amount) * UGNOT)
         const dep = Math.round(parseFloat(deposit === '' ? amount : deposit) * UGNOT)
         act(async () => {
-          await wallet.call('CreateCircle', [name, String(ug), String(size), String(dep), String(period), String(clean)], dep)
+          await wallet.call('CreateCircle', [name, String(ug), String(size), String(dep), String(period), String(voteSecs), String(clean)], dep)
           const all = await listCircles()
           const created = all.filter((c) => c.members[0]?.addr === me).pop()
           if (created) go(`#/c/${created.id}`)
@@ -225,6 +227,14 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
         <p className="sum inline-sum"><b>{size} people × {money(amt)} {everyText(period).toLowerCase()} = {money(amt * size)} pot each {unitWord(period)}</b> · ends {dateText(endS, nowS)}<br /><small className="hint">Test money, not real money.</small></p>
         <label>Deposit to join ($)<input type="number" min="0" step="0.01" value={deposit === '' ? amount : deposit} onChange={(e) => setDeposit(e.target.value)} />
           <small className="hint">Locked for the whole circle. Used if someone misses a payment, and returned at the end.</small></label>
+        <label>How long do members have to vote on newcomers?
+          <select value={voteSecs} onChange={(e) => setVoteSecs(Number(e.target.value))}>
+            <option value={3600}>1 hour</option>
+            <option value={86400}>1 day</option>
+            <option value={259200}>3 days</option>
+            <option value={120}>2 minutes (demo)</option>
+          </select>
+          <small className="hint">New people ask to join and every member must say yes. No answer in time means no, and their deposit goes back.</small></label>
         <label className="check"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Only savers with no missed payments</label>
         <button className="btn big" disabled={busy}>{busy ? 'Please wait…' : 'Create circle'}</button>
       </form>
@@ -255,7 +265,7 @@ function Act3({ icon, label, onClick, disabled }: { icon: React.ReactNode; label
   return <button className={"act" + (label === "Pay my share" ? " shimmer" : "")} disabled={disabled} onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
-export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circle: Circle; wallet: Wallet; busy: boolean; act: Act } & Common) {
+export function CircleScreen({ circle, next, me, contacts, wallet, busy, act }: { circle: Circle; next?: Circle; wallet: Wallet; busy: boolean; act: Act } & Common) {
   const mine = circle.members.find((m) => m.addr === me)
   const link = `${location.origin}${location.pathname}#/join/${circle.id}`
   const live = circle.full && !circle.done
@@ -312,11 +322,14 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
       </div>
       </div>
       <div className="ccol cright">
+      <VotePanels {...{ circle, me, contacts, wallet, busy, act }} />
+      <ConfirmSeat {...{ circle, me, wallet, busy, act }} />
+      {circle.done && <NextCircle {...{ circle, next, me, wallet, busy, act }} />}
       {mine && circle.members.some((m) => KNOWN[m.addr] === 'Risky') && circle.members.some((m) => KNOWN[m.addr] === 'Good saver') && !circle.done && (
         <section className="panel demo-tip o2b">
           <b>Demo steps</b>
           <ol>
-            <li>Good saver already paid. Risky offered to take less and will <b>not</b> pay.</li>
+            <li>Good saver paid. Risky offered to take less and will <b>not</b> pay.</li>
             <li>Pay your own share if you like, or skip it too.</li>
             <li>When the timer reaches 0:00, tap <b>Settle round</b>. Deposits cover the missing shares, Risky gets a “missed”, and the pot goes out.</li>
           </ol>
@@ -324,7 +337,7 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
       )}
       <BlurFade className="o3" delay={0.1}><div className="acts">
         {!mine
-          ? <Act3 icon={Icons.rings} label="Join" disabled={free <= 0} onClick={() => go(`#/join/${circle.id}`)} />
+          ? <Act3 icon={Icons.rings} label="Ask to join" disabled={free <= 0 || circle.full || circle.done || circle.requests.some((r) => r.addr === me && r.status === 'pending')} onClick={() => go(`#/join/${circle.id}`)} />
           : <Act3 icon={Icons.coin} label={mine.paid && live ? 'Paid ✓' : 'Pay my share'} disabled={!live || mine.paid} onClick={() => go(`#/pay/${circle.id}`)} />}
         <Act3 icon={Icons.invite} label="Invite" onClick={() => setSheet('invite')} />
         <Act3 icon={Icons.crown} label="Whose turn" onClick={() => setSheet('turn')} />
@@ -380,6 +393,7 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
               <div className="center"><Qr text={link} /></div>
               <div className="center">
                 <p className="hint wide-only">Scan the code with your phone, or send this link.</p>
+                <p className="hint">Friends who open it can <b>ask to join</b>. Every member votes, and everyone has to say yes.</p>
                 <code className="link">{link}</code>
                 <button className="btn" onClick={() => (bp === 'm' && typeof navigator.share === 'function' ? navigator.share({ title: circle.name, url: link }) : navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }))}>{copied ? 'Link copied ✓' : bp === 'm' && typeof navigator.share === 'function' ? 'Share invite' : 'Copy link'}</button>
               </div>
@@ -438,24 +452,33 @@ export function PayScreen({ circle, me, contacts, busy, act, wallet }: { circle:
 
 export function JoinScreen({ circle, me, contacts, busy, act, wallet }: { circle: Circle; busy: boolean; act: Act; wallet: Wallet } & Common) {
   const already = circle.members.some((m) => m.addr === me)
+  const asked = circle.requests.some((r) => r.addr === me && r.status === 'pending')
+  const started = circle.full || circle.done
+  const direct = circle.from >= 0 && circle.carry.includes(me)
   return (
     <>
       <Header back />
       <div className="hero"><CircleCard c={circle} mini={minis(contacts, me)} /></div>
       <section className="panel center">
-        <h2>Join “{circle.name}”?</h2>
+        <h2>Ask to join “{circle.name}”?</h2>
         <p>{circle.size} people · {gnot(circle.amount)} each round · the pot is {gnot(circle.amount * circle.size)}</p>
-        <p className="hint">You lock a deposit of <b>{gnot(circle.deposit)}</b>. It covers you if you miss a payment, and comes back when the circle ends.{circle.cleanOnly && ' Only savers with no missed payments can join.'}</p>
+        <p className="hint">The people in the circle vote, and <b>everyone has to say yes</b>. You lock a deposit of <b>{gnot(circle.deposit)}</b> now. It is held safely and comes back on its own if you are not approved. If you get in, it covers you if you miss a payment and comes back when the circle ends.{circle.cleanOnly && ' Only savers with no missed payments can join.'}</p>
         <div className="members center-row">
           {circle.members.map((m) => <Avatar key={m.addr} addr={m.addr} contacts={contacts} me={me} size={52} rec={badge(m)} />)}
         </div>
         {already ? (
           <button className="btn big" onClick={() => go(`#/c/${circle.id}`)}>You are in. Open circle</button>
-        ) : circle.members.length >= circle.size ? (
-          <p className="error">This circle is full.</p>
-        ) : (
+        ) : asked ? (
+          <button className="btn big" onClick={() => go(`#/c/${circle.id}`)}>You asked. See the vote</button>
+        ) : started ? (
+          <p className="error">This circle has already started, so no one else can join.</p>
+        ) : direct ? (
           <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Join', [String(circle.id)], circle.deposit); go(`#/c/${circle.id}`) })}>
-            {busy ? 'Please wait…' : `Join · lock ${gnot(circle.deposit)}`}
+            {busy ? 'Please wait…' : `Confirm my seat · lock ${gnot(circle.deposit)}`}
+          </button>
+        ) : (
+          <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('AskToJoin', [String(circle.id)], circle.deposit); go(`#/c/${circle.id}`) })}>
+            {busy ? 'Please wait…' : `Ask to join · lock ${gnot(circle.deposit)}`}
           </button>
         )}
       </section>

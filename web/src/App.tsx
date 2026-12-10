@@ -119,7 +119,7 @@ export default function App() {
   let screen
   if (route[0] === 'new') screen = <NewScreen {...{ circles, me, busy, act, wallet }} />
   else if ((route[0] === 'c' || route[0] === 'pay' || route[0] === 'join') && !circle && !loaded) screen = <p className="center hint">Loading…</p>
-  else if (route[0] === 'c' && circle) screen = <CircleScreen {...{ circle, wallet, busy, act, ...common }} />
+  else if (route[0] === 'c' && circle) screen = <CircleScreen {...{ circle, next: circles.find((c) => c.from === circle.id), wallet, busy, act, ...common }} />
   else if (route[0] === 'pay' && circle) screen = <PayScreen {...{ circle, busy, act, wallet, ...common }} />
   else if (route[0] === 'join' && circle) screen = <JoinScreen {...{ circle, busy, act, wallet, ...common }} />
   else if (route[0] === 'c' || route[0] === 'pay' || route[0] === 'join')

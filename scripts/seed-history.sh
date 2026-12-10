@@ -6,7 +6,7 @@ set -e
 export PATH=$PATH:/root/go/bin GOTOOLCHAIN=auto
 R=${RPC:-https://rpc.latest.testnets.gno.land:443}
 NS=${NS:-g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln}
-REALM=gno.land/r/$NS/rotara3
+REALM=gno.land/r/$NS/rotara4
 KB=${SEEDKEYS:-/tmp/seedkeys}
 PW=${SEEDPW:-pw12345678}
 SHARE=100000
@@ -34,19 +34,24 @@ t=sys.stdin.read().split('data: ',1)[1]
 ids=[c['id'] for c in json.loads(t) if c['members'] and c['members'][0]['addr']=='$me']
 print(ids[-1])"
 }
+# ask <partner-key> <deposit> <circle> <creator-key>: ask to join, the creator votes yes
+ask() {
+  call "$1" AskToJoin "$2" "$3" >/dev/null
+  call "$4" Vote "" "$3" "$(addr_of "$1")" true >/dev/null
+}
 GOOD_CIRCLES=${GOOD_CIRCLES:-3}
 
 echo "== Good saver: 3 finished circles"
 for i in $(seq 1 $GOOD_CIRCLES); do
-  id=$(create good CreateCircle $SHARE "Practice $i" $SHARE 2 $SHARE 120 false)
-  call partner1 Join $SHARE $id >/dev/null
+  id=$(create good CreateCircle $SHARE "Practice $i" $SHARE 2 $SHARE 120 120 false)
+  ask partner1 $SHARE $id good
   for r in 1 2; do call good Pay $SHARE $id >/dev/null; call partner1 Pay $SHARE $id >/dev/null; done
   echo "  circle $id finished"
 done
 
 echo "== Risky: one missed payment, then finishes"
-id=$(create risky CreateCircle $SHARE "Practice R" $SHARE 2 $SHARE 120 false)
-call partner2 Join $SHARE $id >/dev/null
+id=$(create risky CreateCircle $SHARE "Practice R" $SHARE 2 $SHARE 120 120 false)
+ask partner2 $SHARE $id risky
 call partner2 Pay $SHARE $id >/dev/null
 echo "  waiting for the 2 minute deadline..."; sleep 130
 call partner2 Settle "" $id >/dev/null
