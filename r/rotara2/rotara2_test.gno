@@ -79,6 +79,17 @@ func join(cur realm, who address, id int, dep int64) {
 	Join(cross(cur), id)
 }
 
+// joinBad attaches coins without crediting the realm (a refused call moves no coins).
+func joinBad(cur realm, who address, id int, dep int64) {
+	testing.SetRealm(testing.NewUserRealm(who))
+	if dep > 0 {
+		testing.SetOriginSend(chain.Coins{{denom, dep}})
+	} else {
+		testing.SetOriginSend(nil)
+	}
+	Join(cross(cur), id)
+}
+
 func settle(cur realm, who address, id int) {
 	testing.SetRealm(testing.NewUserRealm(who)); send(0)
 	Settle(cross(cur), id)
@@ -88,8 +99,8 @@ func TestDepositTakenAndReturned(cur realm, t *testing.T) {
 	reset()
 	testing.SetRealm(testing.NewUserRealm(alice)); send(M)
 	id := CreateCircle(cross(cur), "Friends", M, 3, M, 120, false)
-	mustPanic(t, "wrong deposit", func() { join(cur, bob, id, M/2) })
-	mustPanic(t, "right amount", func() { join(cur, bob, id, 0) })
+	mustPanic(t, "wrong deposit", func() { joinBad(cur, bob, id, M/2) })
+	mustPanic(t, "right amount", func() { joinBad(cur, bob, id, 0) })
 	join(cur, bob, id, M)
 	join(cur, carol, id, M)
 	if realmBal() != 3*M {
@@ -235,7 +246,7 @@ func TestCleanRecordOnly(cur realm, t *testing.T) {
 	// bob (missed once) tries to join a clean-only circle
 	testing.SetRealm(testing.NewUserRealm(alice)); send(M)
 	cid := CreateCircle(cross(cur), "Clean", M, 3, M, 120, true)
-	mustPanic(t, "no missed payments", func() { join(cur, bob, cid, M) })
+	mustPanic(t, "no missed payments", func() { joinBad(cur, bob, cid, M) })
 	join(cur, carol, cid, M) // clean record
 	join(cur, eve, cid, M)   // brand new
 	if !circles[cid].IsFull() {

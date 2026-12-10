@@ -26,9 +26,9 @@ export const Icons = {
 }
 
 // Tap a face to pop up its name (own implementation in the style of Aceternity's Animated Tooltip).
-export function Avatar({ addr, contacts, me, size = 64, paid, crown, label = true, tip }: {
+export function Avatar({ addr, contacts, me, size = 64, paid, crown, label = true, tip, rec }: {
   addr: string; contacts: Record<string, Contact>; me: string
-  size?: number; paid?: boolean; crown?: boolean; label?: boolean; tip?: string
+  size?: number; paid?: boolean; crown?: boolean; label?: boolean; tip?: string; rec?: string
 }) {
   const c = contacts[addr]
   const [open, setOpen] = useState(false)
@@ -54,6 +54,7 @@ export function Avatar({ addr, contacts, me, size = 64, paid, crown, label = tru
         {crown && <b className="badge crown" title="Their turn">👑</b>}
       </div>
       {label && <div className="tname">{displayName(addr, contacts, me)}</div>}
+      {label && rec && <div className={'tbadge' + (rec === 'New saver' ? ' new' : /[1-9] missed/.test(rec) ? ' bad' : '')}>{rec}</div>}
     </div>
   )
 }

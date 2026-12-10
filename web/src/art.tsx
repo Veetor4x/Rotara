@@ -107,7 +107,7 @@ export function Blob({ addr }: { addr: string }) {
 }
 
 // The poster card itself. Everything inside scales with the card width.
-export type CardData = Pick<Circle, 'id' | 'name' | 'amount' | 'size' | 'full' | 'done' | 'paidCount' | 'members'>
+export type CardData = Pick<Circle, 'id' | 'name' | 'amount' | 'size' | 'full' | 'done' | 'paidCount'> & { members: { addr: string; paid: boolean }[] }
 export function CircleCard({ c, mini }: { c: CardData; mini?: (addr: string) => React.ReactNode }) {
   const d = designOf(c.id)
   const status = c.done ? 'Finished' : c.full ? `${c.paidCount} of ${c.size} paid` : `${c.members.length} of ${c.size} joined`

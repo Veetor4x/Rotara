@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { animate } from 'motion'
-import { friendlyError, gnot, listCircles, type Circle } from './chain'
+import { badge, friendlyError, gnot, leftText, listCircles, type Circle } from './chain'
 import { displayName, type Contact } from './contacts'
 import { CircleCard, type CardData } from './art'
 import { Avatar, Guide, Header, Icons, Progress, Qr, Sheet } from './ui'
-import { BlurFade, flyCoin, NumberTicker, pulse, reducedMotion, shared, useWidth } from './bits'
+import { BlurFade, flyCoin, NumberTicker, pulse, reducedMotion, shared, useNow, useWidth } from './bits'
 import { connectAdena, connectDemo, hasAdena, type Wallet } from './wallet'
-import { UGNOT } from './config'
+import { DEMO_CIRCLE, UGNOT } from './config'
 
 export const go = (h: string) => { location.hash = h }
 type Common = { me: string; contacts: Record<string, Contact> }
@@ -107,6 +107,13 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
           </motion.div>
         ))}
       </motion.div>
+      {DEMO_CIRCLE >= 0 && circles.some((c) => c.id === DEMO_CIRCLE) && !mineAll.some((c) => c.id === DEMO_CIRCLE) && (
+        <section className="panel demo-link">
+          <b>See a demo circle</b>
+          <p className="hint">A ready-made circle with an offer to take less, a deposit that covers a missed payment, and saver records.</p>
+          <button className="btn" onClick={() => go(`#/c/${DEMO_CIRCLE}`)}>Open the demo circle</button>
+        </section>
+      )}
       {view === 'stack' && mine.length > 1 && <p className="hint center swipehint">Swipe the top card to see the next one</p>}
     </>
   )
@@ -116,6 +123,9 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
 export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[]; busy: boolean; act: Act; wallet: Wallet; me: string }) {
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('0.5')
+  const [deposit, setDeposit] = useState('')
+  const [period, setPeriod] = useState(120)
+  const [clean, setClean] = useState(false)
   const [size, setSize] = useState(3)
   const nextId = circles.length
   const preview: CardData = { id: nextId, name: name || 'Your circle', amount: Math.round((parseFloat(amount) || 0) * UGNOT), size, full: false, done: false, paidCount: 0, members: [{ addr: me, paid: false }] }
@@ -126,8 +136,9 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
       <form className="panel" onSubmit={(e) => {
         e.preventDefault()
         const ug = Math.round(parseFloat(amount) * UGNOT)
+        const dep = Math.round(parseFloat(deposit === '' ? amount : deposit) * UGNOT)
         act(async () => {
-          await wallet.call('CreateCircle', [name, String(ug), String(size)])
+          await wallet.call('CreateCircle', [name, String(ug), String(size), String(dep), String(period), String(clean)], dep)
           const all = await listCircles()
           const created = all.filter((c) => c.members[0]?.addr === me).pop()
           if (created) go(`#/c/${created.id}`)
@@ -136,6 +147,16 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
         <label>Circle name<input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Friends" required /></label>
         <label>Each person pays (GNOT)<input type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} required /></label>
         <label>How many people<input type="number" min="2" max="20" value={size} onChange={(e) => setSize(Number(e.target.value))} required /></label>
+        <label>Deposit to join (GNOT)<input type="number" min="0" step="0.01" value={deposit === '' ? amount : deposit} onChange={(e) => setDeposit(e.target.value)} />
+          <small className="hint">Locked for the whole circle. Used if someone misses a payment, and returned at the end.</small></label>
+        <label>Each round lasts
+          <select value={period} onChange={(e) => setPeriod(Number(e.target.value))}>
+            <option value={120}>2 minutes (demo)</option>
+            <option value={86400}>1 day</option>
+            <option value={604800}>1 week</option>
+            <option value={2592000}>30 days</option>
+          </select></label>
+        <label className="check"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Only savers with no missed payments</label>
         <button className="btn big" disabled={busy}>{busy ? 'Please wait…' : 'Create circle'}</button>
       </form>
     </>
@@ -164,11 +185,22 @@ function Act3({ icon, label, onClick, disabled }: { icon: React.ReactNode; label
   return <button className={"act" + (label === "Pay my share" ? " shimmer" : "")} disabled={disabled} onClick={onClick}>{icon}<span>{label}</span></button>
 }
 
-export function CircleScreen({ circle, me, contacts }: { circle: Circle } & Common) {
+export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circle: Circle; wallet: Wallet; busy: boolean; act: Act } & Common) {
   const mine = circle.members.find((m) => m.addr === me)
   const link = `${location.origin}${location.pathname}#/join/${circle.id}`
   const live = circle.full && !circle.done
   const [sheet, setSheet] = useState<'invite' | 'turn' | null>(null)
+  const now = useNow()
+  const left = circle.deadline - now / 1000
+  const due = live && left <= 0
+  const pot = circle.amount * circle.size
+  const STEP = 50_000
+  const maxOffer = Math.floor(pot / 2 / STEP) * STEP
+  const [bid, setBid] = useState<number | null>(null)
+  const myOffer = mine?.offer ?? 0
+  const bidVal = bid ?? myOffer
+  const canBid = !!mine && live && !mine.hadTurn
+  const offers = circle.members.filter((m) => m.offer > 0).sort((a, b) => b.offer - a.offer)
   const turnName = circle.turn ? displayName(circle.turn, contacts, me) : '—'
   const sub = circle.done ? 'Finished' : live ? `Round ${circle.round + 1} of ${circle.size}` : 'Waiting for people'
   const free = circle.size - circle.members.length
@@ -203,16 +235,44 @@ export function CircleScreen({ circle, me, contacts }: { circle: Circle } & Comm
         <Act3 icon={Icons.invite} label="Invite" onClick={() => setSheet('invite')} />
         <Act3 icon={Icons.crown} label="Whose turn" onClick={() => setSheet('turn')} />
       </div></BlurFade>
-      {live && <BlurFade delay={0.15}><Progress done={circle.paidCount} total={circle.size} /></BlurFade>}
+      {live && <BlurFade delay={0.15}><Progress done={circle.paidCount} total={circle.size} />
+        <p className="deadline">{due ? 'Time is up for this round.' : `Round ends in ${leftText(left)}`}</p></BlurFade>}
+      {due && (
+        <section className="panel center">
+          <b>Anyone can close this round now.</b>
+          <p className="hint">Anyone who did not pay is covered by their deposit and gets a “missed” on their record. The pot then goes out.</p>
+          <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Settle', [String(circle.id)]) })}>{busy ? 'Please wait…' : 'Settle round'}</button>
+        </section>
+      )}
       <div className="members">
         {slots.map((m, i) => m
-          ? <BlurFade key={m.addr} delay={0.18 + i * 0.05}><Avatar addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr}
+          ? <BlurFade key={m.addr} delay={0.18 + i * 0.05}><Avatar addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr} rec={badge(m)}
               tip={!live ? 'In the circle' : circle.turn === m.addr ? 'Gets the pot this round' : m.paid ? 'Has paid' : 'Has not paid yet'} /></BlurFade>
           : <div key={'e' + i} className="tile"><div className="avatar empty" style={{ width: 64, height: 64, borderRadius: 22 }}>?</div><div className="tname">Waiting</div></div>)}
       </div>
+      {(offers.length > 0 || (mine && mine.earned > 0)) && (
+        <section className="panel offers">
+          {offers.map((m, i) => (
+            <p key={m.addr}>{i === 0 && live ? '👑 ' : ''}<b>{displayName(m.addr, contacts, me)}</b> offered to take {gnot(pot - m.offer)} instead of {gnot(pot)}</p>
+          ))}
+          {mine && mine.earned > 0 && <p className="earned">You earned {gnot(mine.earned)} from waiting.</p>}
+        </section>
+      )}
+      {canBid && (
+        <section className="panel bid">
+          <b>Need it sooner? Offer to take less</b>
+          <p className="hint">The highest offer gets the pot first. What you give up is shared with everyone else right away.</p>
+          <input type="range" min={0} max={maxOffer} step={STEP} value={bidVal} onChange={(e) => setBid(Number(e.target.value))} aria-label="How much less" />
+          <p className="bidtxt">{bidVal > 0 ? <>I'll take <b>{gnot(pot - bidVal)}</b> instead of {gnot(pot)}</> : 'No offer. You wait for your normal turn.'}</p>
+          <button className="btn" disabled={busy || bidVal === myOffer} onClick={() => act(async () => { await wallet.call('Offer', [String(circle.id), String(bidVal)]); setBid(null) }, bidVal ? 'Offer sent' : 'Offer withdrawn')}>
+            {bidVal === 0 && myOffer > 0 ? 'Withdraw my offer' : myOffer > 0 ? 'Change my offer' : 'Offer'}
+          </button>
+        </section>
+      )}
       <BlurFade delay={0.3}><section className="info">
         <div><span>Your share</span><b>{gnot(circle.amount)}</b></div>
         <div><span>Pot</span><b>{gnot(circle.amount * circle.size)}</b></div>
+        <div><span>Deposit locked</span><b>{mine ? gnot(mine.deposit) : gnot(circle.deposit)}</b></div>
         <div><span>Next payout to</span><b>{live ? turnName : '—'}</b></div>
         <div><span>Rounds left</span><b>{circle.done ? 0 : circle.size - circle.round}</b></div>
       </section></BlurFade>
@@ -283,13 +343,17 @@ export function JoinScreen({ circle, me, contacts, busy, act, wallet }: { circle
       <section className="panel center">
         <h2>Join “{circle.name}”?</h2>
         <p>{circle.size} people · {gnot(circle.amount)} each round · the pot is {gnot(circle.amount * circle.size)}</p>
+        <p className="hint">You lock a deposit of <b>{gnot(circle.deposit)}</b>. It covers you if you miss a payment, and comes back when the circle ends.{circle.cleanOnly && ' Only savers with no missed payments can join.'}</p>
+        <div className="members center-row">
+          {circle.members.map((m) => <Avatar key={m.addr} addr={m.addr} contacts={contacts} me={me} size={52} rec={badge(m)} />)}
+        </div>
         {already ? (
           <button className="btn big" onClick={() => go(`#/c/${circle.id}`)}>You are in. Open circle</button>
         ) : circle.members.length >= circle.size ? (
           <p className="error">This circle is full.</p>
         ) : (
-          <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Join', [String(circle.id)]); go(`#/c/${circle.id}`) })}>
-            {busy ? 'Please wait…' : 'Join this circle'}
+          <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Join', [String(circle.id)], circle.deposit); go(`#/c/${circle.id}`) })}>
+            {busy ? 'Please wait…' : `Join · lock ${gnot(circle.deposit)}`}
           </button>
         )}
       </section>

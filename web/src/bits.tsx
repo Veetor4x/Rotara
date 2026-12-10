@@ -128,3 +128,10 @@ export function installClickSpark() {
   document.addEventListener('pointerdown', h, { passive: true })
   return () => document.removeEventListener('pointerdown', h)
 }
+
+// Seconds since the page opened a clock tick: re-renders once a second.
+export function useNow(): number {
+  const [n, setN] = useState(() => Date.now())
+  useEffect(() => { const t = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(t) }, [])
+  return n
+}

@@ -9,13 +9,14 @@ Built for the Gnome Tavern hackathon (Gno.land, DoraHacks).
 | | |
 |---|---|
 | Web app | https://rotara4u.vercel.app |
-| Realm on testnet | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara) |
-| Package (rules) | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle` |
+| Realm on testnet (v2, used by the app) | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara2`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara2) |
+| Package (v2 rules) | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle2` |
+| First version (kept, no deposits) | `…/r/g16szvg…/rotara` and `…/p/g16szvg…/circle` |
 | Network | Gno testnet Onyx, chain `onyx-1` (`https://rpc.latest.testnets.gno.land:443`) |
 
-Open the web app and tap **Try with a test account**. You get a throwaway account with 10 play-GNOT. Start a circle, send the invite link (or QR code) to two other browsers, and each person taps **Pay my share**. When the third share arrives, the pot goes to whoever's turn it is, automatically.
+Open the web app and tap **Try with a test account**. You get a throwaway account with 2 play-GNOT (shares are small: 0.5 GNOT by default). Start a circle, send the invite link (or QR code) to two other browsers, and each person taps **Pay my share**. When the third share arrives, the pot goes to whoever's turn it is, automatically.
 
-Circle `0` on the realm is my test run: three people, 1 GNOT each, round 1 already paid out.
+On the Home screen, **Open the demo circle** shows a ready-made circle: an offer to take less, a missed payment covered by a deposit (tap **Settle round** once its 2-minute deadline has passed), and saver records. Three seeded accounts have history: **Good saver** (3 done · 0 missed), **Risky** (1 done · 1 missed) and **New saver**. `scripts/seed-demo.sh` rebuilds all of this.
 
 ## How it works
 
@@ -29,20 +30,39 @@ Refused with a clear message: paying twice in a round, wrong amount or coin, pay
 
 The realm's **Render page** (open the realm link above, or `…/rotara:0` for one circle) shows the pot, "X of Y paid", who has paid, whose turn it is, and the round number.
 
+## Deposits, offers and saver records (v2)
+
+**Deposit to join.** The creator sets a deposit (default: one share). Joining means sending exactly that amount; the realm holds it until the circle ends, then returns whatever is left to each member automatically.
+
+**Round deadlines.** The creator picks how long a round lasts (the demo uses 2 minutes). The first deadline starts when the last seat is taken; each payout starts the next one. After the deadline anyone can tap **Settle round**: every member who did not pay has their deposit used to cover their share, the pot pays out normally, and they get a **missed** on their record. If their deposit is not enough, the pot is smaller and they are marked **defaulted**. A round can only be settled once.
+
+**Offer to take less ("Waiting pays").** Anyone who has not had their turn can offer to take less, up to half of the pot. When the round is full (or settled), the highest offer wins and the discount is split equally between the other members, right away. No offers means normal join order; ties go to whoever joined first. Offers reset after each round.
+
+**Saver score.** The realm keeps a public record per address: circles finished, payments on time, late, missed, defaulted. It updates automatically on payment, settle and circle end. The app shows it as **"3 done · 0 missed"** or **"New saver"**.
+
+**Records without identity.** Names and photos stay only on your phone. Everyone else is "Member 3" plus a record badge; raw addresses never appear in the main screens. A creator can tick **Only savers with no missed payments** and the realm then refuses anyone with a missed payment.
+
+**Limits, honestly.**
+- A record belongs to an address, so a person can start fresh with a new address. The deposit and the "clean record only" option are the only protection against that.
+- A deposit of one share covers **one** missed payment. After that, later misses become "defaulted" and the pot shrinks.
+- Settling relies on someone tapping the button; nothing runs on its own, because a Gno realm only acts when called.
+- Round deadlines use the chain's block time.
+- Future ideas: bigger deposits for new savers, and private proofs (show "clean record" without showing a history).
+
 ## Architecture
 
 ```
 Web app (React + TS + Vite)  ->  wallet (Adena, or in-browser test account)
         |                               |
         |  reads (RPC)                  v  signed calls
-        +------------------>  realm  r/<namespace>/rotara   (holds coins, pays the pot)
+        +------------------>  realm  r/<namespace>/rotara2  (holds coins, pays the pot)
                                         |
                                         v
                               package p/<namespace>/circle   (all the rules, no coins)
 ```
 
 - `p/circle/` is pure rules: joining, paying, turn order, payout. It never touches money, so it is easy to test.
-- `r/rotara/` wraps the rules, checks the coins sent with each call, and sends the pot with the banker.
+- `p/circle2/` holds the v2 rules (deposits, deadlines, offers) and returns the payments and record events; `r/rotara2/` wraps them, checks the coins sent with each call, and sends the pot with the banker.
 - `web/` talks to the realm over RPC. Names and photos for people are stored **only in the phone's local storage**. The chain stores addresses and amounts only, and never photos.
 
 Money is `ugnot` (1 GNOT = 1,000,000 ugnot). One currency, on purpose.
@@ -69,7 +89,7 @@ Deploying under your own address: `scripts/set-namespace.sh <your g1 address>` r
 
 ## Demo account for judges (testnet only)
 
-"Try with a test account" makes a throwaway account in your browser and tops it up with 10 play-GNOT from a shared **testnet-only demo account**. That demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost. If it runs low, the app says so and points to https://faucet.gno.land.
+"Try with a test account" makes a throwaway account in your browser and tops it up with 2 play-GNOT (at most twice per account) from a shared **testnet-only demo account**. That demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost. If it runs low, the app says so and points to https://faucet.gno.land.
 
 Never use this key, or any key from this repo, anywhere real. No other keys are committed.
 
@@ -93,17 +113,18 @@ Motion effects: coin flies from a payer's face into the pot, the pot flies to th
 
 - Tested: rules (unit tests), realm with real coin movement (unit tests, local chain, and a real 3-person circle on Onyx), and the live web app end to end in a phone-sized browser.
 - **Adena** wallet support is written but not yet tested with the real extension. The test-account path is the tested one.
-- Not included, by design: other currencies, late-payment penalties, chat, notifications.
-- Payout order is join order. There is no auction or lottery.
-- Each action costs a small network fee (0.05 GNOT) on top of the share. Creating a circle also locks a small storage deposit.
+- Not included, by design: other currencies, chat, notifications.
+- Payout order is join order unless people offer to take less.
+- Each action costs a small network fee (0.05 GNOT) on top of the share. Creating a circle also pays a small storage fee (about 0.5 GNOT).
 - Money is real code on a testnet. This is a hackathon prototype, not audited.
 
 ## Repo layout
 
 ```
-p/circle/     rules package + tests
-r/rotara/     realm (create, join, pay, payout, Render) + tests
+p/circle2/    v2 rules package (deposits, deadlines, offers) + tests
+r/rotara2/    v2 realm (used by the app) + tests
+p/circle/, r/rotara/   first version, kept
 web/          React + TypeScript + Vite app
-scripts/      set-namespace.sh
+scripts/      set-namespace.sh, seed-demo.sh
 docs/         demo video script, screenshots
 ```

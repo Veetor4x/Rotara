@@ -51,6 +51,8 @@ export function Intro({ onClose }: { onClose: () => void }) {
         <li><b>Early turn:</b> a big sum now. No bank, no interest.</li>
         <li><b>Later turn:</b> saving made easy, because your group counts on you.</li>
         <li>Nobody holds the money. Everyone sees who paid. The pot goes out on its own.</li>
+        <li>Waiting pays: people who need money early can take a little less, and the rest goes to everyone else.</li>
+        <li>Everyone locks a small deposit, and you can see each member's record before you join.</li>
       </ul></>,
   ]
   return (

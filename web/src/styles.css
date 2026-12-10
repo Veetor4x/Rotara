@@ -116,3 +116,13 @@ code{word-break:break-all;font-size:13px;display:block;margin:8px 0}
 .dots{display:flex;gap:8px;justify-content:center;margin-bottom:4px}.dots i{width:9px;height:9px;border-radius:50%;background:#c4c4cc;cursor:pointer}.dots i.on{background:var(--ink);width:24px;border-radius:6px}
 .helpbtn{font-weight:900;font-size:18px}
 .ex-av .badge.crown{top:auto;bottom:-8px;right:-10px;left:auto}
+/* v2: deposits, bids, records */
+.tbadge{font-size:11px;font-weight:700;margin-top:2px;line-height:1.15;color:#0e6b3c}.tbadge.new{color:#6b6b75}.tbadge.bad{color:#c2410c}
+.tile{width:84px}
+.deadline{font-size:14px;font-weight:700;margin:4px 0 0}
+.offers p{margin:6px 0}.earned{color:#0e6b3c;font-weight:800}
+.bid input[type=range]{width:100%;accent-color:#111;margin:10px 0}.bidtxt{font-size:17px;margin:4px 0 10px}
+select{display:block;width:100%;padding:12px;border-radius:14px;border:1.5px solid #d8d8de;background:#fff;font:inherit;margin-top:6px}
+label.check{display:flex;gap:10px;align-items:center;margin:14px 0}label.check input{width:22px;height:22px}
+small.hint{display:block;font-weight:400;margin-top:4px}
+.members.center-row{justify-content:center}

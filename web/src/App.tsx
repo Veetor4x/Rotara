@@ -33,7 +33,7 @@ export default function App() {
   const [guideOff, setGuideOff] = useState(!!localStorage.getItem('rotara.guideDone'))
   const [view, setViewState] = useState<View>((localStorage.getItem('rotara.view') as View) || 'stack')
   const [payout, setPayout] = useState<Payout | null>(null)
-  const seen = useRef<Record<number, { round: number; done: boolean }> | null>(null)
+  const seen = useRef<Record<number, { round: number; done: boolean; had: string[]; offers: Record<string, number> }> | null>(null)
 
   useEffect(() => installClickSpark(), [])
   const [intro, setIntro] = useState(!localStorage.getItem('rotara.introDone'))
@@ -68,14 +68,14 @@ export default function App() {
   useEffect(() => {
     if (!me || !loaded) return
     const prev = seen.current
-    const next: Record<number, { round: number; done: boolean }> = {}
+    const next: Record<number, { round: number; done: boolean; had: string[]; offers: Record<string, number> }> = {}
     for (const c of circles) {
-      next[c.id] = { round: c.round, done: c.done }
+      next[c.id] = { round: c.round, done: c.done, had: c.members.filter((m) => m.hadTurn).map((m) => m.addr), offers: Object.fromEntries(c.members.map((m) => [m.addr, m.offer])) }
       const p = prev?.[c.id]
       if (p && c.members.some((m) => m.addr === me) && (c.round > p.round || (c.done && !p.done))) {
-        const winner = c.members[p.round]?.addr
+        const winner = c.members.find((m) => m.hadTurn && !p.had.includes(m.addr))?.addr
         if (winner) {
-          const info = { amount: c.amount * c.size, addr: winner, circleName: c.name }
+          const info = { amount: c.amount * c.size - (p.offers[winner] ?? 0), addr: winner, circleName: c.name }
           // The pot flies to the winner's face (if visible), then the celebration.
           const pot = document.querySelector('[data-pot]'), face = document.querySelector(`.members [data-addr="${winner}"]`)
           ;(pot && face ? flyCoin(pot, face, { text: gnot(info.amount), size: 34 }).then(() => { pulse(face); return sleep(150) }) : Promise.resolve())
@@ -118,7 +118,7 @@ export default function App() {
   let screen
   if (route[0] === 'new') screen = <NewScreen {...{ circles, me, busy, act, wallet }} />
   else if ((route[0] === 'c' || route[0] === 'pay' || route[0] === 'join') && !circle && !loaded) screen = <p className="center hint">Loading…</p>
-  else if (route[0] === 'c' && circle) screen = <CircleScreen {...{ circle, ...common }} />
+  else if (route[0] === 'c' && circle) screen = <CircleScreen {...{ circle, wallet, busy, act, ...common }} />
   else if (route[0] === 'pay' && circle) screen = <PayScreen {...{ circle, busy, act, wallet, ...common }} />
   else if (route[0] === 'join' && circle) screen = <JoinScreen {...{ circle, busy, act, wallet, ...common }} />
   else if (route[0] === 'c' || route[0] === 'pay' || route[0] === 'join')

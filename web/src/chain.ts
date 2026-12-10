@@ -1,12 +1,22 @@
 import { GnoJSONRPCProvider } from '@gnolang/gno-js-client'
 import { REALM_PATH, RPC_URL, UGNOT } from './config'
+import { registerMembers } from './contacts'
 
-export type Member = { addr: string; paid: boolean }
+export type Member = {
+  addr: string; paid: boolean
+  deposit: number; offer: number; earned: number; hadTurn: boolean
+  missedHere: number; defaultedHere: boolean
+  done: number; onTime: number; late: number; missed: number; defaulted: number
+}
 export type Circle = {
   id: number
   name: string
   amount: number // ugnot
   size: number
+  deposit: number // ugnot each person locks
+  period: number // seconds per round
+  deadline: number // unix seconds
+  cleanOnly: boolean
   round: number
   done: boolean
   full: boolean
@@ -34,7 +44,9 @@ export const providerP = makeProvider()
 
 export async function listCircles(): Promise<Circle[]> {
   const out = await (await providerP).getRenderOutput(REALM_PATH, 'data')
-  return JSON.parse(out) as Circle[]
+  const all = JSON.parse(out) as Circle[]
+  all.forEach((c) => registerMembers(c.members.map((m) => m.addr)))
+  return all
 }
 
 export async function getCircle(id: number): Promise<Circle | null> {
@@ -69,6 +81,12 @@ const FRIENDLY: [string, string][] = [
   ['a circle needs 2 to 20 people', 'A circle needs 2 to 20 people.'],
   ['amount must be more than 0', 'The amount must be more than 0.'],
   ['give your circle a name', 'Give your circle a name (up to 40 letters).'],
+  ['wrong deposit', 'That is not the right deposit for this circle.'],
+  ['deadline has not passed', 'The round is not over yet.'],
+  ['already had your turn', 'You already had your turn.'],
+  ['at most half', 'You can offer to take at most half of the pot less.'],
+  ['no missed payments', 'This circle only accepts savers with no missed payments.'],
+  ['right amount', 'Please send the right amount.'],
   ['insufficient', 'Not enough money in your wallet.'],
   ['rejected', 'You cancelled that.'],
 ]
@@ -77,4 +95,17 @@ export function friendlyError(e: unknown): string {
   const msg = (e instanceof Error ? e.message : String(e)).toLowerCase()
   for (const [needle, text] of FRIENDLY) if (msg.includes(needle)) return text
   return 'Something went wrong. Please try again.'
+}
+
+// A short public record, shown instead of any identity.
+export function badge(m: Pick<Member, 'done' | 'onTime' | 'late' | 'missed'>): string {
+  if (!m.done && !m.onTime && !m.late && !m.missed) return 'New saver'
+  return `${m.done} done · ${m.missed} missed`
+}
+
+export function leftText(secs: number): string {
+  const s = Math.max(0, Math.ceil(secs))
+  if (s >= 86400) return `${Math.round(s / 86400)} d`
+  if (s >= 3600) return `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
