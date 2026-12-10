@@ -333,7 +333,15 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
         <section className="panel center o5">
           <b>Anyone can close this round now.</b>
           <p className="hint">Anyone who did not pay is covered by their deposit and gets a “missed” on their record. The pot then goes out.</p>
-          <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Settle', [String(circle.id)]) })}>{busy ? 'Please wait…' : 'Settle round'}</button>
+          <button className="btn big" disabled={busy} onClick={() => act(async () => {
+            // the chain clock can trail real time by a few seconds: retry quietly
+            for (let i = 0; ; i++) {
+              try { await wallet.call('Settle', [String(circle.id)]); return } catch (e) {
+                if (i >= 6 || !String((e as Error)?.message ?? e).toLowerCase().includes('deadline has not passed')) throw e
+                await new Promise((r) => setTimeout(r, 5000))
+              }
+            }
+          })}>{busy ? 'Please wait…' : 'Settle round'}</button>
         </section>
       )}
       {(offers.length > 0 || (mine && mine.earned > 0)) && (
