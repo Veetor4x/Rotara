@@ -5,7 +5,7 @@ Rotara: a savings circle on Gno.land. Everyone pays a fixed share each round, on
 
 - Realm: `gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara` ([view](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara))
 - Package: `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle`
-- Web app: `web/` (React + TypeScript + Vite)
+- Web app (live): https://rotara4u.vercel.app — source in `web/` (React + TypeScript + Vite)
 
 ## Demo account for judges (testnet only)
 
