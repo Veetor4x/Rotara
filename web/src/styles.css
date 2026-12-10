@@ -178,7 +178,7 @@ form.panel label{margin-bottom:14px}
   .head .chip{display:none}.head{min-height:56px;margin-bottom:8px}
   .cards{margin-top:0}
   /* circle page: two columns */
-  .cgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:36px;align-items:start}
+  .cgrid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:36px;align-items:start}
   .ccol{display:block}
   .cright{position:sticky;top:24px}
   .cleft .hero{margin-top:0}
@@ -207,3 +207,4 @@ form.panel label{margin-bottom:14px}
   .intro.wide .ex-weeks{font-size:14px}
 }
 @media (min-width:768px){ .demo-fan{max-width:400px;margin-left:auto;margin-right:auto} .welcome .btn{max-width:400px;margin-left:auto;margin-right:auto} .welcome{text-align:center} }
+@media (min-width:1024px){ .newgrid{grid-template-columns:minmax(0,520px) minmax(0,400px)} }
