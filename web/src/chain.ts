@@ -99,7 +99,7 @@ export function friendlyError(e: unknown): string {
 
 // A short public record, shown instead of any identity.
 export function badge(m: Pick<Member, 'done' | 'onTime' | 'late' | 'missed'>): string {
-  if (!m.done && !m.onTime && !m.late && !m.missed) return 'New saver'
+  if (!m.done && !m.missed) return 'New saver'
   return `${m.done} done · ${m.missed} missed`
 }
 
