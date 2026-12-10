@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Blob } from './art'
+import { useBreakpoint } from './bits'
 
 const FRIENDS = [['Ana', 'xxxxa'], ['Ben', 'xxxxb'], ['Cy', 'xxxxc'], ['Dee', 'xxxxd'], ['Eli', 'xxxxe']]
 
@@ -43,6 +44,12 @@ function Example() {
 export function Intro({ onClose }: { onClose: () => void }) {
   const [i, setI] = useState(0)
   const last = 2
+  const wide = useBreakpoint() === 'd'
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', k)
+    return () => document.removeEventListener('keydown', k)
+  }, [onClose])
   const cards = [
     <><h2>Save together. Get paid in turns.</h2><p className="big">A group puts in the same amount on a set schedule. Each time, one person takes the whole pot.</p></>,
     <><h2>Example</h2><Example /><p className="ex-note">In this demo, test coins are used, not real money.</p></>,
@@ -55,6 +62,17 @@ export function Intro({ onClose }: { onClose: () => void }) {
         <li>Everyone locks a small deposit, and you can see each member's record before you join.</li>
       </ul></>,
   ]
+  if (wide) {
+    return (
+      <motion.div className="intro-wrap" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+        <div className="intro wide" role="dialog" aria-modal="true" aria-label="What is Rotara?" onClick={(e) => e.stopPropagation()}>
+          <div className="intro-top"><b>What is Rotara?</b><button className="roundbtn" aria-label="Close" onClick={onClose}>✕</button></div>
+          <div className="intro-cols">{cards.map((c, k) => <section key={k} className="intro-card boxed">{c}</section>)}</div>
+          <div className="intro-foot"><button className="btn big" autoFocus onClick={onClose}>Try it</button></div>
+        </div>
+      </motion.div>
+    )
+  }
   return (
     <motion.div className="intro" role="dialog" aria-label="What is Rotara?" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <div className="intro-top"><b>What is Rotara?</b><button className="roundbtn" aria-label="Close" onClick={onClose}>✕</button></div>

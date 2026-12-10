@@ -137,3 +137,73 @@ small.hint{display:block;font-weight:400;margin-top:4px}
 .vs{display:flex;align-items:center;gap:8px;position:relative}
 .vs .roundbtn{margin:0!important}
 form.panel label{margin-bottom:14px}
+
+/* ===== wider screens ===== */
+:focus-visible{outline:3px solid #111;outline-offset:3px;border-radius:12px}
+.btn:focus-visible,.dock button:focus-visible{outline-color:#6c5ce7}
+.qr{width:220px;height:220px}
+.shell{display:block}.side{display:none}
+.cgrid{display:flex;flex-direction:column}.ccol{display:contents}
+.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}.o6{order:6}.o7{order:7}.o8{order:8}.o9{order:9}
+.newgrid,.newside{display:block}.side-sum,.wide-only{display:none}
+.invite-grid{display:block}
+.slot{cursor:pointer}
+
+@media (min-width:768px){
+  .page{max-width:760px;padding:18px 28px 120px}
+  .overlay{align-items:center}
+  .sheet{border-radius:32px;max-width:600px;padding:28px 32px 30px}
+  .toast{bottom:32px}
+  .guide{margin:0}
+  .invite-grid{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+  .wide-only{display:block}
+  .qr{width:280px;height:280px}
+  .welcome{max-width:560px}
+}
+@media (min-width:1024px){
+  .shell{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:100vh}
+  .side{display:flex;flex-direction:column;position:fixed;left:0;top:0;bottom:0;width:260px;padding:28px 18px 24px;background:#f6f6f8;border-right:1px solid #dcdce2;z-index:10}
+  .shell > .page{grid-column:2;max-width:1280px;width:100%;margin:0 auto;padding:36px 48px 80px}
+  .logo{font-family:"Arial Black","Helvetica Neue",Arial,sans-serif;font-weight:900;font-size:30px;letter-spacing:-.03em;margin:0 8px 28px}
+  .side nav{display:flex;flex-direction:column;gap:6px}
+  .side nav button{display:flex;align-items:center;gap:12px;border:0;background:none;padding:13px 16px;border-radius:16px;font-weight:800;font-size:17px;cursor:pointer;text-align:left}
+  .side nav button:hover{background:#e8e8ec}.side nav button.on{background:var(--ink);color:#fff}
+  .qmark{display:inline-flex;width:20px;height:20px;align-items:center;justify-content:center;font-weight:900}
+  .side-bal{margin-top:auto;padding:0 8px}
+  .dock{display:none}
+  /* home header: title left, switcher right */
+  .head2{display:flex;justify-content:space-between;align-items:center;padding-top:0;margin-bottom:22px}
+  .head2 h1{font-size:56px;margin:0}
+  .head2 .head-row{margin:0}.head2 .chip,.head2 .helpbtn{display:none}
+  .head .chip{display:none}.head{min-height:56px;margin-bottom:8px}
+  .cards{margin-top:0}
+  /* circle page: two columns */
+  .cgrid{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:36px;align-items:start}
+  .ccol{display:block}
+  .cright{position:sticky;top:24px}
+  .cleft .hero{margin-top:0}
+  .ctitle{font-size:34px}
+  .acts{gap:14px}.act{padding:20px 8px 16px;font-size:15px}.act:hover:not(:disabled){transform:translateY(-3px);box-shadow:0 8px 20px #0002}.act{transition:transform .15s,box-shadow .15s}
+  /* new circle: form card + live summary side by side */
+  .newgrid{display:grid;grid-template-columns:520px 400px;gap:40px;justify-content:center;align-items:start}
+  .newform{grid-column:1;grid-row:1;max-width:520px}
+  .newside{grid-column:2;grid-row:1;position:sticky;top:24px}
+  .inline-sum{display:none}.side-sum{display:block}
+  /* intro modal */
+  .intro-wrap{position:fixed;inset:0;background:#000a;z-index:80;display:flex;align-items:center;justify-content:center;padding:24px}
+  .intro.wide{position:relative;inset:auto;max-width:1180px;width:100%;max-height:92vh;overflow:auto;border-radius:36px;padding:26px 30px 28px;margin:0;display:block;background:var(--bg)}
+  .intro-cols{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin:18px 0 22px}
+  .intro-card.boxed{background:#fff;border-radius:26px;padding:24px 22px}
+  .intro.wide .intro-foot{max-width:320px;margin:0 auto}
+}
+@media (min-width:1024px) and (max-width:1180px){ .newgrid{grid-template-columns:480px 340px} }
+@media (min-width:1024px){
+  .intro.wide{padding:22px 28px 22px}
+  .intro.wide .intro-cols{margin:14px 0 18px}
+  .intro.wide .intro-card h2{font-size:26px;margin-bottom:12px}
+  .intro.wide .intro-card .big{font-size:20px}
+  .intro.wide .why{font-size:16px;line-height:1.3}
+  .intro.wide .why li{background:#f4f4f6;margin:8px 0;padding:10px 12px}
+  .intro.wide .ex-weeks{font-size:14px}
+}
+@media (min-width:768px){ .demo-fan{max-width:400px;margin-left:auto;margin-right:auto} .welcome .btn{max-width:400px;margin-left:auto;margin-right:auto} .welcome{text-align:center} }

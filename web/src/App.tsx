@@ -131,9 +131,20 @@ export default function App() {
   return (
     <MotionConfig reducedMotion="user">
       <Balance.Provider value={balance}>
-        <div className="page">
+        <div className="shell">
+        <aside className="side" aria-label="Main">
+          <div className="logo">Rotara</div>
+          <nav>
+            <button className={!onNew && route[0] !== 'c' ? 'on' : route[0] === 'c' ? 'on' : ''} onClick={() => go('#/')}>{Icons.stack}Circles</button>
+            <button className={onNew ? 'on' : ''} onClick={() => go('#/new')}>{Icons.plus}New circle</button>
+            <button onClick={() => setIntro(true)}><span className="qmark">?</span>How it works</button>
+          </nav>
+          <div className="side-bal"><span className="chip">{gnot(balance)} <small>test money</small></span></div>
+        </aside>
+        <main className="page">
           {wallet.kind === 'demo' && loaded && balance < UGNOT * 0.3 && <AddMoney address={wallet.address} onDone={refresh} />}
           {screen}
+        </main>
         </div>
         {showDock && (
           <nav className="dock" aria-label="Main">

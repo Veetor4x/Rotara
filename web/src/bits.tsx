@@ -135,3 +135,18 @@ export function useNow(): number {
   useEffect(() => { const t = setInterval(() => setN(Date.now()), 1000); return () => clearInterval(t) }, [])
   return n
 }
+
+// 'm' under 768px, 't' (tablet) 768-1023px, 'd' (desktop) 1024px and up.
+export type BP = 'm' | 't' | 'd'
+const bpNow = (): BP => (window.matchMedia('(min-width:1024px)').matches ? 'd' : window.matchMedia('(min-width:768px)').matches ? 't' : 'm')
+export function useBreakpoint(): BP {
+  const [bp, setBp] = useState<BP>(bpNow)
+  useEffect(() => {
+    const qs = [window.matchMedia('(min-width:768px)'), window.matchMedia('(min-width:1024px)')]
+    const f = () => setBp(bpNow())
+    qs.forEach((q) => q.addEventListener('change', f))
+    return () => qs.forEach((q) => q.removeEventListener('change', f))
+  }, [])
+  return bp
+}
+export const canHover = () => window.matchMedia('(hover:hover)').matches

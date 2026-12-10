@@ -71,14 +71,19 @@ export function Progress({ done, total }: { done: number; total: number }) {
 export function Qr({ text }: { text: string }) {
   const [src, setSrc] = useState('')
   useEffect(() => {
-    QRCode.toDataURL(text, { margin: 1, width: 220, color: { dark: '#111111', light: '#ffffff' } }).then(setSrc)
+    QRCode.toDataURL(text, { margin: 1, width: 480, color: { dark: '#111111', light: '#ffffff' } }).then(setSrc)
   }, [text])
   return src ? <img className="qr" src={src} alt="Invite code" /> : null
 }
 
 export function Sheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', k)
+    return () => document.removeEventListener('keydown', k)
+  }, [onClose])
   return (
-    <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
+    <motion.div className="overlay" role="dialog" aria-modal="true" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
       <motion.div className="sheet" initial={{ y: 80 }} animate={{ y: 0 }} exit={{ y: 80 }} transition={{ type: 'spring', stiffness: 300, damping: 30 }} onClick={(e) => e.stopPropagation()}>
         {children}
       </motion.div>

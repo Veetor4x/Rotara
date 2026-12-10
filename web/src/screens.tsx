@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { animate } from 'motion'
+import type { BP } from './bits'
 import { badge, dateText, endSeconds, everyText, friendlyError, gnot, leftText, listCircles, unitWord, type Circle } from './chain'
 import { displayName, type Contact } from './contacts'
 import { CircleCard, type CardData } from './art'
 import { Avatar, Guide, Header, Icons, Progress, Qr, Sheet } from './ui'
-import { BlurFade, flyCoin, NumberTicker, pulse, reducedMotion, shared, useNow, useWidth } from './bits'
+import { BlurFade, canHover, flyCoin, NumberTicker, pulse, reducedMotion, shared, useBreakpoint, useNow, useWidth } from './bits'
 import { connectAdena, connectDemo, hasAdena, type Wallet } from './wallet'
 import { DEMO_CIRCLE, UGNOT } from './config'
 
@@ -44,6 +45,39 @@ function layout(view: View, n: number, W: number, H: number) {
   return { pos, h }
 }
 
+// Wider screens: base card size is fixed (cw x ch) and every view positions/scales it.
+function layoutWide(view: View, n: number, W: number, cw: number, ch: number, bp: BP) {
+  const pos: { x: number; y: number; r: number; s: number }[] = []
+  let h = ch
+  const gap = 20
+  if (view === 'stack') {
+    const step = Math.min(ch * 0.4, 96)
+    for (let i = 0; i < n; i++) pos.push({ x: (W - cw) / 2, y: i * step, r: 0, s: 1 })
+    h = n ? (n - 1) * step + ch : ch
+  } else if (view === 'list') {
+    for (let i = 0; i < n; i++) pos.push({ x: (W - cw) / 2, y: i * (ch + gap), r: 0, s: 1 })
+    h = n ? n * (ch + gap) - gap : ch
+  } else if (view === 'fan') {
+    const fw = Math.min(cw, W * 0.4), s = fw / cw, fh = ch * s
+    const mid = (n - 1) / 2
+    for (let i = 0; i < n; i++) {
+      const t = n > 1 ? (i - mid) / mid : 0
+      const cx = n > 1 ? fw / 2 + (i * (W - fw)) / (n - 1) : W / 2
+      pos.push({ x: cx - cw / 2, y: 28 + t * t * 34 + (fh - ch) / 2, r: t * 7, s })
+    }
+    h = fh + 110
+  } else {
+    const cols = bp === 't' ? 2 : W >= 1050 ? 4 : 3
+    const gw = (W - gap * (cols - 1)) / cols, s = gw / cw, gh = ch * s
+    for (let i = 0; i < n; i++) {
+      const col = i % cols, row = Math.floor(i / cols)
+      pos.push({ x: col * (gw + gap) + gw / 2 - cw / 2, y: row * (gh + gap) + gh / 2 - ch / 2, r: 0, s })
+    }
+    h = n ? Math.ceil(n / cols) * (gh + gap) - gap : ch
+  }
+  return { pos, h }
+}
+
 export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view, setView, onHelp }:
   { circles: Circle[]; loaded: boolean; guideOff: boolean; closeGuide: () => void; onHelp: () => void; view: View; setView: (v: View) => void } & Common) {
   const mineAll = circles.filter((c) => c.members.some((m) => m.addr === me))
@@ -57,8 +91,12 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
   }, [mineAll.map((c) => c.id).join(','), spin]) // eslint-disable-line react-hooks/exhaustive-deps
   const dragged = useRef(false)
   const [ref, W] = useWidth<HTMLDivElement>()
-  const H = Math.round(W * 0.56)
-  const { pos, h } = useMemo(() => layout(view, mine.length, W, H), [view, mine.length, W, H])
+  const bp = useBreakpoint()
+  // On phones the card is as wide as the screen; on wider screens it has a fixed comfortable size.
+  const CW = bp === 'm' ? W : Math.min(W, bp === 'd' ? 520 : 460)
+  const H = Math.round(CW * 0.56)
+  const { pos, h } = useMemo(() => (bp === 'm' ? layout(view, mine.length, W, H) : layoutWide(view, mine.length, W, CW, H, bp)), [view, mine.length, W, H, CW, bp])
+  const hover = useMemo(() => canHover(), [])
   const [menu, setMenu] = useState(false)
   const mini = minis(contacts, me)
   return (
@@ -77,7 +115,9 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
           </>)}
         </div>
       } />
-      {!guideOff && <Guide onClose={closeGuide} />}
+      {!guideOff && (bp === 'd'
+        ? <AnimatePresence><Sheet onClose={closeGuide}><Guide onClose={closeGuide} /></Sheet></AnimatePresence>
+        : <Guide onClose={closeGuide} />)}
       {!loaded && <p className="center hint">Loading…</p>}
       {loaded && mine.length === 0 && (
         <section className="panel center">
@@ -89,11 +129,12 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
       <motion.div className="cards" ref={ref} initial={false} animate={{ height: h }} transition={{ type: 'spring', stiffness: 260, damping: 30 }}>
         {mine.map((c, i) => (
           <motion.div key={c.id} className="slot" role="button" tabIndex={0} aria-label={`Open ${c.name}`}
-            style={{ width: W, height: H, zIndex: i }}
+            style={{ width: CW, height: H, zIndex: i }}
             initial={{ opacity: 0, filter: 'blur(6px)', x: pos[i].x, y: pos[i].y + 14, rotate: pos[i].r, scale: pos[i].s }}
             animate={{ opacity: 1, filter: 'blur(0px)', x: pos[i].x, y: pos[i].y, rotate: pos[i].r, scale: pos[i].s }}
             transition={{ type: 'spring', stiffness: 260, damping: 28, delay: 0 }}
             whileTap={{ scale: pos[i].s * 0.98 }}
+            whileHover={hover && bp !== 'm' ? { y: pos[i].y - 10, rotate: pos[i].r + 1.5, scale: pos[i].s * 1.03 } : undefined}
             drag={view === 'stack' && i === mine.length - 1 && mine.length > 1 ? 'x' : false}
             dragSnapToOrigin dragElastic={0.6}
             onDragStart={() => { dragged.current = true }}
@@ -124,7 +165,7 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
   const [name, setName] = useState('')
   const [amount, setAmount] = useState('0.5')
   const [deposit, setDeposit] = useState('')
-  const [period, setPeriod] = useState(604800)
+  const [period, setPeriod] = useState(wallet.kind === 'demo' ? 120 : 604800)
   const [clean, setClean] = useState(false)
   const [size, setSize] = useState(3)
   const nextId = circles.length
@@ -136,8 +177,12 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
   return (
     <>
       <Header title="New circle" />
-      <div className="hero"><CircleCard c={preview} /></div>
-      <form className="panel" onSubmit={(e) => {
+      <div className="newgrid">
+      <div className="newside">
+        <div className="hero"><CircleCard c={preview} /></div>
+        <p className="sum side-sum"><b>{size} people × {money(amt)} {everyText(period).toLowerCase()} = {money(amt * size)} pot each {unitWord(period)}</b> · ends {dateText(endS, nowS)}<br /><small className="hint">Test money, not real money.</small></p>
+      </div>
+      <form className="panel newform" onSubmit={(e) => {
         e.preventDefault()
         const ug = Math.round(parseFloat(amount) * UGNOT)
         const dep = Math.round(parseFloat(deposit === '' ? amount : deposit) * UGNOT)
@@ -158,18 +203,19 @@ export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[
             <option value={120}>Every 2 minutes (demo)</option>
           </select></label>
         <label>How many people?<input type="number" inputMode="numeric" min="2" max="20" value={size} onChange={(e) => setSize(Number(e.target.value))} required /></label>
-        <p className="sum"><b>{size} people × {money(amt)} {everyText(period).toLowerCase()} = {money(amt * size)} pot each {unitWord(period)}</b> · ends {dateText(endS, nowS)}<br /><small className="hint">Test money, not real money.</small></p>
+        <p className="sum inline-sum"><b>{size} people × {money(amt)} {everyText(period).toLowerCase()} = {money(amt * size)} pot each {unitWord(period)}</b> · ends {dateText(endS, nowS)}<br /><small className="hint">Test money, not real money.</small></p>
         <label>Deposit to join ($)<input type="number" min="0" step="0.01" value={deposit === '' ? amount : deposit} onChange={(e) => setDeposit(e.target.value)} />
           <small className="hint">Locked for the whole circle. Used if someone misses a payment, and returned at the end.</small></label>
         <label className="check"><input type="checkbox" checked={clean} onChange={(e) => setClean(e.target.checked)} /> Only savers with no missed payments</label>
         <button className="btn big" disabled={busy}>{busy ? 'Please wait…' : 'Create circle'}</button>
       </form>
+      </div>
     </>
   )
 }
 
 // ---------------- Circle page ----------------
-function Hero({ circle, contacts, me }: { circle: Circle } & Common) {
+function Hero({ circle, contacts, me, cls }: { circle: Circle; cls?: string } & Common) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const r = shared.rect, el = ref.current
@@ -183,7 +229,7 @@ function Hero({ circle, contacts, me }: { circle: Circle } & Common) {
     const a = animate(el, { x: [dx, 0], y: [dy, 0], scale: [s, 1] }, { type: 'spring', stiffness: 240, damping: 28 })
     return () => { a.stop(); clearTimeout(t) }
   }, [])
-  return <div ref={ref} className="hero"><CircleCard c={circle} mini={minis(contacts, me)} /></div>
+  return <div ref={ref} className={'hero ' + (cls ?? '')}><CircleCard c={circle} mini={minis(contacts, me)} /></div>
 }
 
 function Act3({ icon, label, onClick, disabled }: { icon: React.ReactNode; label: string; onClick?: () => void; disabled?: boolean }) {
@@ -195,6 +241,8 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
   const link = `${location.origin}${location.pathname}#/join/${circle.id}`
   const live = circle.full && !circle.done
   const [sheet, setSheet] = useState<'invite' | 'turn' | null>(null)
+  const bp = useBreakpoint()
+  const [copied, setCopied] = useState(false)
   const now = useNow()
   const left = circle.deadline - now / 1000
   const due = live && left <= 0
@@ -230,33 +278,37 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
   return (
     <>
       <Header back />
-      <Hero {...{ circle, contacts, me }} />
-      <BlurFade delay={0.05}><h2 className="ctitle">{circle.name}</h2>
+      <div className="cgrid">
+      <div className="ccol cleft">
+      <Hero {...{ circle, contacts, me }} cls="o1" />
+      <BlurFade className="o2" delay={0.05}><h2 className="ctitle">{circle.name}</h2>
       <p className="csub">{sub} · Pot <b data-pot>{gnot(circle.amount * circle.size)}</b></p></BlurFade>
-      <BlurFade delay={0.1}><div className="acts">
+      {live && <BlurFade className="o4" delay={0.15}><Progress done={circle.paidCount} total={circle.size} />
+        <p className="deadline">{due ? 'Time is up for this round.' : `Round ends in ${leftText(left)}`}</p></BlurFade>}
+      <div className="members o6">
+        {slots.map((m, i) => m
+          ? <BlurFade key={m.addr} delay={0.18 + i * 0.05}><Avatar addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr} rec={badge(m)}
+              tip={!live ? 'In the circle' : circle.turn === m.addr ? 'Gets the pot this round' : m.paid ? 'Has paid' : 'Has not paid yet'} /></BlurFade>
+          : <div key={'e' + i} className="tile"><div className="avatar empty" style={{ width: 64, height: 64, borderRadius: 22 }}>?</div><div className="tname">Waiting</div></div>)}
+      </div>
+      </div>
+      <div className="ccol cright">
+      <BlurFade className="o3" delay={0.1}><div className="acts">
         {!mine
           ? <Act3 icon={Icons.rings} label="Join" disabled={free <= 0} onClick={() => go(`#/join/${circle.id}`)} />
           : <Act3 icon={Icons.coin} label={mine.paid && live ? 'Paid ✓' : 'Pay my share'} disabled={!live || mine.paid} onClick={() => go(`#/pay/${circle.id}`)} />}
         <Act3 icon={Icons.invite} label="Invite" onClick={() => setSheet('invite')} />
         <Act3 icon={Icons.crown} label="Whose turn" onClick={() => setSheet('turn')} />
       </div></BlurFade>
-      {live && <BlurFade delay={0.15}><Progress done={circle.paidCount} total={circle.size} />
-        <p className="deadline">{due ? 'Time is up for this round.' : `Round ends in ${leftText(left)}`}</p></BlurFade>}
       {due && (
-        <section className="panel center">
+        <section className="panel center o5">
           <b>Anyone can close this round now.</b>
           <p className="hint">Anyone who did not pay is covered by their deposit and gets a “missed” on their record. The pot then goes out.</p>
           <button className="btn big" disabled={busy} onClick={() => act(async () => { await wallet.call('Settle', [String(circle.id)]) })}>{busy ? 'Please wait…' : 'Settle round'}</button>
         </section>
       )}
-      <div className="members">
-        {slots.map((m, i) => m
-          ? <BlurFade key={m.addr} delay={0.18 + i * 0.05}><Avatar addr={m.addr} contacts={contacts} me={me} paid={live && m.paid} crown={live && circle.turn === m.addr} rec={badge(m)}
-              tip={!live ? 'In the circle' : circle.turn === m.addr ? 'Gets the pot this round' : m.paid ? 'Has paid' : 'Has not paid yet'} /></BlurFade>
-          : <div key={'e' + i} className="tile"><div className="avatar empty" style={{ width: 64, height: 64, borderRadius: 22 }}>?</div><div className="tname">Waiting</div></div>)}
-      </div>
       {(offers.length > 0 || (mine && mine.earned > 0)) && (
-        <section className="panel offers">
+        <section className="panel offers o7">
           {offers.map((m, i) => (
             <p key={m.addr}>{i === 0 && live ? '👑 ' : ''}<b>{displayName(m.addr, contacts, me)}</b> offered to take {gnot(pot - m.offer)} instead of {gnot(pot)}</p>
           ))}
@@ -264,7 +316,7 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
         </section>
       )}
       {canBid && (
-        <section className="panel bid">
+        <section className="panel bid o8">
           <b>Need it sooner? Offer to take less</b>
           <p className="hint">The highest offer gets the pot first. What you give up is shared with everyone else right away.</p>
           <input type="range" min={0} max={maxOffer} step={STEP} value={bidVal} onChange={(e) => setBid(Number(e.target.value))} aria-label="How much less" />
@@ -274,19 +326,27 @@ export function CircleScreen({ circle, me, contacts, wallet, busy, act }: { circ
           </button>
         </section>
       )}
-      <BlurFade delay={0.3}><section className="info">
+      <BlurFade className="o9" delay={0.3}><section className="info">
         <div><span>Your share</span><b>{gnot(circle.amount)}</b></div>
         <div><span>Pot</span><b>{gnot(circle.amount * circle.size)}</b></div>
         <div><span>Deposit locked</span><b>{mine ? gnot(mine.deposit) : gnot(circle.deposit)}</b></div>
         <div><span>Next payout to</span><b>{live ? turnName : '—'}</b></div>
         <div><span>Rounds left</span><b>{circle.done ? 0 : circle.size - circle.round}</b></div>
       </section></BlurFade>
+      </div>
+      </div>
       <AnimatePresence>
         {sheet === 'invite' && (
           <Sheet onClose={() => setSheet(null)}>
             <h2 className="center">Invite friends</h2>
-            <div className="center"><Qr text={link} /><code className="link">{link}</code></div>
-            <button className="btn" onClick={() => (navigator.share ? navigator.share({ title: circle.name, url: link }) : navigator.clipboard?.writeText(link))}>Share invite</button>
+            <div className="invite-grid">
+              <div className="center"><Qr text={link} /></div>
+              <div className="center">
+                <p className="hint wide-only">Scan the code with your phone, or send this link.</p>
+                <code className="link">{link}</code>
+                <button className="btn" onClick={() => (bp === 'm' && typeof navigator.share === 'function' ? navigator.share({ title: circle.name, url: link }) : navigator.clipboard?.writeText(link).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800) }))}>{copied ? 'Link copied ✓' : bp === 'm' && typeof navigator.share === 'function' ? 'Share invite' : 'Copy link'}</button>
+              </div>
+            </div>
           </Sheet>
         )}
         {sheet === 'turn' && (
