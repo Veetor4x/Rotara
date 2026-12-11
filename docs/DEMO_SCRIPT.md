@@ -28,4 +28,4 @@
 - [ ] README (this repo)
 - [ ] Demo video under 3 minutes
 - [ ] Deployment link: https://rotara4u.vercel.app
-- [ ] Realm on testnet: https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4
+- [ ] Realm on testnet: https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara5

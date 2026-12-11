@@ -6,7 +6,7 @@ set -e
 export PATH=$PATH:/root/go/bin GOTOOLCHAIN=auto
 R=${RPC:-https://rpc.latest.testnets.gno.land:443}
 NS=${NS:-g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln}
-REALM=gno.land/r/$NS/rotara4
+REALM=gno.land/r/$NS/rotara5
 KB=${SEEDKEYS:-/tmp/seedkeys}
 PW=${SEEDPW:-pw12345678}
 SHARE=100000

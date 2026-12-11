@@ -6,7 +6,7 @@ import { del, list, put } from '@vercel/blob'
 
 // Official public endpoints for the same test network (onyx-1), tried in this order.
 export const RPCS = ['https://rpc.latest.testnets.gno.land:443', 'https://rpc.onyx.testnets.gno.land:443']
-export const REALM = process.env.REALM_PATH || 'gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4'
+export const REALM = process.env.REALM_PATH || 'gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara5'
 export const UG = 1_000_000
 export const FEE = 50_000
 export const WELCOME = 1_500_000

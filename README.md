@@ -9,7 +9,7 @@ Built for the Gnome Tavern hackathon (Gno.land, DoraHacks).
 | | |
 |---|---|
 | **Web app** | https://rotara4u.vercel.app |
-| **Realm on testnet** | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4) |
+| **Realm on testnet** | [`gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara5`](https://onyx.testnets.gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara5) |
 | **Rules package** | `gno.land/p/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/circle3` |
 | **Demo video** | https://youtu.be/CbyEItUgac0 |
 | Network | Gno testnet Onyx, chain `onyx-1` (`https://rpc.latest.testnets.gno.land:443`) |
@@ -32,7 +32,7 @@ On the Home screen, **Open the demo circle** makes a brand-new circle (about 30 
 
 Refused with a clear message: paying twice in a round, wrong amount or coin, paying from outside the circle, joining a circle that has started, paying before the circle is full or after it finished.
 
-The realm's **Render page** (open the realm link above, or `…/rotara4:0` for one circle) shows the pot, "X of Y paid", who has paid, whose turn it is, and the round number.
+The realm's **Render page** (open the realm link above, or `…/rotara5:0` for one circle) shows the pot, "X of Y paid", who has paid, whose turn it is, and the round number.
 
 ## Joining by vote (v3)
 
@@ -73,14 +73,14 @@ Limit: the vote only keeps strangers out, it cannot prove who a person is. Membe
 Web app (React + TS + Vite)  ->  wallet (Adena, or in-browser test account)
         |                               |
         |  reads (RPC)                  v  signed calls
-        +------------------>  realm  r/<namespace>/rotara4  (holds coins, pays the pot)
+        +------------------>  realm  r/<namespace>/rotara5  (holds coins, pays the pot)
                                         |
                                         v
                               package p/<namespace>/circle   (all the rules, no coins)
 ```
 
 - `p/circle/` is pure rules: joining, paying, turn order, payout. It never touches money, so it is easy to test.
-- `p/circle3/` holds the rules (deposits, deadlines, offers, joining by vote, next circle) and returns the payments and record events; `r/rotara4/` wraps them, checks the coins sent with each call, and sends the pot with the banker.
+- `p/circle3/` holds the rules (deposits, deadlines, offers, joining by vote, next circle) and returns the payments and record events; `r/rotara5/` wraps them, checks the coins sent with each call, and sends the pot with the banker.
 - `web/` talks to the realm over RPC. Names and photos for people are stored **only in the phone's local storage**. The chain stores addresses and amounts only, and never photos.
 
 Money is `ugnot` (1 GNOT = 1,000,000 ugnot). One currency, on purpose.
@@ -151,7 +151,7 @@ Motion effects: coin flies from a payer's face into the pot, the pot flies to th
 
 ```
 p/circle3/    rules package (deposits, deadlines, offers, voting, next circle) + tests
-r/rotara4/    realm (used by the app) + tests
+r/rotara5/    realm (used by the app) + tests; r/rotara4/ is the retired copy
 p/circle/, p/circle2/, r/rotara/, r/rotara3/   earlier versions (source kept, not used by the app)
 web/          React + TypeScript + Vite app
 server/       Vercel functions: /api/welcome and /api/demo (keys are Vercel secrets)
@@ -183,3 +183,4 @@ A deployed realm cannot be edited, so every change to the rules needed a new pat
 - `p/circle` + `r/rotara` (v1): plain circles, no deposits.
 - `p/circle2` + `r/rotara2` (v2): deposits, deadlines, offers to take less, saver records.
 - `r/rotara3` (v2.1): same rules, plus the "New saver" badge and the per-visitor demo circle.
+- `r/rotara4` (v3): joining by vote. Same code as the current realm, retired on 17 Dec for a clean `rotara5` with no test circles.
