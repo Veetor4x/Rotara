@@ -76,8 +76,15 @@ export async function getBalance(addr: string): Promise<number> {
 }
 
 // Like getBalance, but a failed lookup throws instead of looking like "no money".
+// An address the chain has never seen has no coins (the lookup errors), so only a dead connection counts as a real failure.
 export async function getBalanceStrict(addr: string): Promise<number> {
-  return (await providerP).getBalance(addr, 'ugnot')
+  const p = await providerP
+  try {
+    return await p.getBalance(addr, 'ugnot')
+  } catch (e) {
+    await p.getBlockNumber() // throws if the connection is down
+    return 0
+  }
 }
 
 export function gnot(ugnot: number): string {
