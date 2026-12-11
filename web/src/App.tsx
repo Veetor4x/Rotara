@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { friendlyError, getBalance, gnot, listCircles, type Circle } from './chain'
+import { friendlyError, getBalanceStrict, gnot, listCircles, type Circle } from './chain'
 import { loadContacts, saveContact, displayName, KNOWN, type Contact } from './contacts'
-import { connectDemo, DemoLowError, resetDemo, topUpFromDemo, type Wallet } from './wallet'
+import { CapError, connectDemo, DemoLowError, resetDemo, topUpFromDemo, UsedError, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
 import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
-import { UGNOT } from './config'
+import { UGNOT, WELCOME_TEXT } from './config'
 import { Intro } from './intro'
 import { CircleScreen, go, Home, JoinScreen, NewScreen, PayScreen, PayoutMoment, Welcome, type View } from './screens'
 
@@ -28,6 +28,7 @@ export default function App() {
   const [loaded, setLoaded] = useState(false)
   const [contacts, setContacts] = useState(loadContacts)
   const [balance, setBalance] = useState(0)
+  const [balReady, setBalReady] = useState(false)
   const [toast, setToast] = useState<{ text: string; bad?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [guideOff, setGuideOff] = useState(!!localStorage.getItem('rotara.guideDone'))
@@ -48,7 +49,7 @@ export default function App() {
   const refresh = useCallback(async () => {
     try {
       setCircles(await listCircles())
-      if (wallet) setBalance(await getBalance(wallet.address))
+      if (wallet) { setBalance(await getBalanceStrict(wallet.address)); setBalReady(true) }
     } catch {
       /* keep what we have; try again next time */
     } finally {
@@ -62,7 +63,7 @@ export default function App() {
   }, [refresh])
 
   const me = wallet?.address ?? ''
-  useEffect(() => { seen.current = null }, [me])
+  useEffect(() => { seen.current = null; setBalReady(false) }, [me])
 
   // A round just paid out in one of my circles: celebrate.
   useEffect(() => {
@@ -143,7 +144,9 @@ export default function App() {
           <div className="side-bal"><span className="chip">{gnot(balance)} <small>test money</small></span></div>
         </aside>
         <main className="page">
-          {wallet.kind === 'demo' && loaded && balance < UGNOT * 0.3 && <AddMoney address={wallet.address} onDone={refresh} />}
+          {loaded && balReady && balance < UGNOT * (wallet.kind === 'demo' ? 0.3 : 0.6) && (
+            <AddMoney address={wallet.address} kind={wallet.kind} onDone={refresh} onSent={() => say(`We sent you ${WELCOME_TEXT} test money to try Rotara.`)} />
+          )}
           {screen}
         </main>
         </div>
@@ -167,28 +170,39 @@ export default function App() {
   )
 }
 
-function AddMoney({ address, onDone }: { address: string; onDone: () => void }) {
-  const [state, setState] = useState<'working' | 'low' | 'error'>('working')
+function AddMoney({ address, kind, onDone, onSent }: { address: string; kind: 'adena' | 'demo'; onDone: () => void; onSent: () => void }) {
+  const [state, setState] = useState<'working' | 'low' | 'used' | 'cap' | 'error'>('working')
   const [tries, setTries] = useState(0)
   useEffect(() => {
     let live = true
     setState('working')
     topUpFromDemo(address)
-      .then(onDone)
-      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : 'error'))
+      .then(() => { onSent(); onDone() })
+      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : e instanceof UsedError ? 'used' : e instanceof CapError ? 'cap' : 'error'))
     return () => { live = false }
   }, [address, tries]) // eslint-disable-line react-hooks/exhaustive-deps
+  const faucet = <>Get some yourself at faucet.gno.land using this address: <code>{address}</code> <button className="btn small ghost" onClick={() => navigator.clipboard?.writeText(address)}>Copy</button></>
   return (
     <section className="panel note">
-      {state === 'working' && <b>Getting you some play money…</b>}
-      {state === 'error' && <><b>We could not add play money yet.</b><button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button></>}
+      {state === 'working' && <b>Getting you some test money…</b>}
+      {state === 'error' && <><b>We could not add test money yet.</b><button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button></>}
       {state === 'low' && (
         <>
-          <b>Our free play money is running low right now.</b>
-          <p className="hint">Please try again later, or get some yourself at faucet.gno.land using this address:</p>
-          <code>{address}</code>
-          <button className="btn small ghost" onClick={() => navigator.clipboard?.writeText(address)}>Copy</button>
+          <b>Our free test money is running low right now.</b>
+          <p className="hint">Please try again later. {faucet}</p>
           <button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button>
+        </>
+      )}
+      {state === 'used' && (
+        <>
+          <b>You have used your free test money.</b>
+          <p className="hint">{kind === 'demo' ? 'Tap the ? button, then Reset demo, for a fresh test account.' : faucet}</p>
+        </>
+      )}
+      {state === 'cap' && (
+        <>
+          <b>This device has used up its free test money.</b>
+          <p className="hint">{faucet}</p>
         </>
       )}
     </section>

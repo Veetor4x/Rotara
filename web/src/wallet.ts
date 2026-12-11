@@ -1,7 +1,7 @@
 import { GnoWallet } from '@gnolang/gno-js-client'
 import { TransactionEndpoint } from '@gnolang/tm2-js-client'
 import { Bip39, Random } from '@cosmjs/crypto'
-import { CHAIN_ID, DEMO_MNEMONIC, REALM_PATH, TOP_UP, UGNOT } from './config'
+import { BROWSER_CAP, CHAIN_ID, DEMO_MNEMONIC, LOW_WARN, REALM_PATH, TOP_UP, UGNOT } from './config'
 import { providerP } from './chain'
 
 export type Wallet = {
@@ -93,19 +93,39 @@ export class DemoLowError extends Error {
   }
 }
 
-// The shared demo account sends a little play money to a new test account.
-// Each account gets at most two automatic top-ups, so a bug or a loop can never drain the shared account.
+// Welcome money. Limits so the shared demo account can never be drained:
+//  - once per address (and at most 1 retry if nothing arrived),
+//  - at most BROWSER_CAP welcomes per browser (this counter survives "Reset demo"),
+//  - nothing is sent when the demo account is low: the app shows a friendly message and logs it.
 const topKey = (a: string) => `rotara.topups.${a}`
+const doneKey = (a: string) => `rotara.welcome.${a}`
+const CAP_KEY = 'rtr.welcomes'
 export const topUpCount = (a: string) => Number(localStorage.getItem(topKey(a)) || 0)
+export const welcomeDone = (a: string) => localStorage.getItem(doneKey(a)) === '1'
+export class UsedError extends Error { constructor() { super('welcome-used') } }
+export class CapError extends Error { constructor() { super('welcome-cap') } }
+
+// Tells the owner the demo account is low: browser console, plus a tiny beacon the host keeps in its logs.
+export function logLow(where: string, leftUgnot: number) {
+  console.error('[rotara] demo funds low:', where, (leftUgnot / UGNOT).toFixed(2))
+  const k = 'rtr.lowlog', now = Date.now()
+  if (now - Number(sessionStorage.getItem(k) || 0) < 60_000) return
+  sessionStorage.setItem(k, String(now))
+  try { navigator.sendBeacon(`/api/lowfunds?where=${encodeURIComponent(where)}&bal=${(leftUgnot / UGNOT).toFixed(2)}`) } catch { /* logging must never break the app */ }
+}
+
 export async function topUpFromDemo(to: string): Promise<void> {
-  if (topUpCount(to) >= 2) throw new DemoLowError()
-  localStorage.setItem(topKey(to), String(topUpCount(to) + 1)) // count the attempt first: a slow reply must not allow a double send
+  if (welcomeDone(to) || topUpCount(to) >= 2) throw new UsedError() // once per address, 1 retry at most
+  if (Number(localStorage.getItem(CAP_KEY) || 0) >= BROWSER_CAP) throw new CapError()
   if (!DEMO_MNEMONIC) throw new DemoLowError()
   const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
   const p = await providerP
   demo.connect(p)
   const left = await p.getBalance(await demo.getAddress(), 'ugnot')
-  if (left < TOP_UP + 1_000_000) throw new DemoLowError()
+  if (left < LOW_WARN) logLow(left < TOP_UP + 1_000_000 ? 'out' : 'warning', left)
+  if (left < TOP_UP + 1_000_000) throw new DemoLowError() // not the tester's fault: no attempt is counted
+  localStorage.setItem(topKey(to), String(topUpCount(to) + 1)) // count the attempt first: a slow reply must not allow a double send
+  const done = () => { localStorage.setItem(doneKey(to), '1'); localStorage.setItem(CAP_KEY, String(Number(localStorage.getItem(CAP_KEY) || 0) + 1)) }
   // Several visitors can arrive at once and share one sender, so retry a few times.
   // Before each retry, check whether the money already arrived (a slow reply must never cause a double send).
   const before = await p.getBalance(to, 'ugnot').catch(() => 0)
@@ -116,14 +136,14 @@ export async function topUpFromDemo(to: string): Promise<void> {
         gas_wanted: 10_000_000n,
         gas_fee: `${FEE}ugnot`,
       })
+      done()
       return
     } catch (e) {
       last = e
       await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500))
-      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= before + TOP_UP) return
+      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= before + TOP_UP) { done(); return }
     }
   }
-  localStorage.setItem(topKey(to), String(Math.max(0, topUpCount(to) - 1))) // nothing arrived: allow "Try again"
   throw last
 }
 
@@ -133,7 +153,8 @@ export async function fundHelper(to: string, min = 0.4, amount = 0.6): Promise<v
   const p = await providerP
   demo.connect(p)
   if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= min * UGNOT) return
-  if ((await p.getBalance(await demo.getAddress(), 'ugnot')) < 3 * UGNOT) throw new DemoLowError()
+  const left = await p.getBalance(await demo.getAddress(), 'ugnot')
+  if (left < 3 * UGNOT) { logLow('helper', left); throw new DemoLowError() }
   for (let i = 0; i < 3; i++) {
     try {
       await demo.transferFunds(to, new Map([['ugnot', Math.round(amount * UGNOT)]]), TransactionEndpoint.BROADCAST_TX_COMMIT, { gas_wanted: 10_000_000n, gas_fee: `${FEE}ugnot` })

@@ -183,7 +183,7 @@ export function Home({ circles, me, contacts, loaded, guideOff, closeGuide, view
 // ---------------- New circle ----------------
 export function NewScreen({ circles, me, busy, act, wallet }: { circles: Circle[]; busy: boolean; act: Act; wallet: Wallet; me: string }) {
   const [name, setName] = useState('')
-  const [amount, setAmount] = useState('0.5')
+  const [amount, setAmount] = useState('0.1')
   const [deposit, setDeposit] = useState('')
   const [period, setPeriod] = useState(wallet.kind === 'demo' ? 120 : 604800)
   const [clean, setClean] = useState(false)

@@ -75,6 +75,11 @@ export async function getBalance(addr: string): Promise<number> {
   }
 }
 
+// Like getBalance, but a failed lookup throws instead of looking like "no money".
+export async function getBalanceStrict(addr: string): Promise<number> {
+  return (await providerP).getBalance(addr, 'ugnot')
+}
+
 export function gnot(ugnot: number): string {
   const v = ugnot / UGNOT
   return `$${Number.isInteger(v) ? v : v.toFixed(2).replace(/\.?0+$/, '')}`

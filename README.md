@@ -111,11 +111,13 @@ The demo needs two helper accounts that act automatically: **Good saver** and **
 
 Restore them in any new session without asking anyone: `scripts/restore-keys.sh` (recreates the keys `good`, `risky`, `partner1`, `partner2`, `demo` in a local gnokey keybase). `scripts/seed-history.sh` gives Good saver and Risky their public record on the realm. The deployer key is **not** in the repo: if it is lost, make a new testnet key, set the namespace and redeploy.
 
-If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A demo costs roughly 2.3 test dollars in total (1 welcome money for the visitor, about 1.2 for the helpers, mostly network storage fees), so keep the demo account topped up from the deployer.
+If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A tester costs about 1.55 test dollars (welcome money plus its network fee), and a guided demo costs the helpers about 1.25 more, mostly network storage fees. `scripts/demo-status.sh` prints the balances and how many testers they cover. Keep the demo account topped up from the deployer.
 
 ## Demo account for judges (testnet only)
 
-"Try with a test account" makes a throwaway account in your browser and tops it up with 1 play-GNOT (at most twice per account) from a shared **testnet-only demo account**. That demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost. If it runs low, the app says so and points to https://faucet.gno.land.
+Every new tester gets test money automatically. "Try with a test account" makes a throwaway account in your browser and sends it **1.5 play-GNOT** from a shared **testnet-only demo account**. Testers who connect their own wallet (for example Adena) get the same amount once if they have less than 0.6, and the app says "We sent you $1.5 test money to try Rotara." That amount covers the guided demo (about 0.6) plus a circle of your own (about 0.7). The demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost.
+
+Limits so it cannot be drained: **once per address**, at most **1 retry** if nothing arrived, at most **8 welcomes per browser** (the counter survives "Reset demo"), and nothing is sent when the demo account is low (the app then shows a friendly message and points to https://faucet.gno.land). These limits live in the browser, so they stop accidents and loops, not a determined person; the real protection is that the account only holds free testnet money.
 
 Never use this key, or any key from this repo, anywhere real. No other keys are committed.
 
@@ -169,6 +171,8 @@ docs/         demo video script, screenshots
 2. Fresh helpers again (steps above), seeded on the new realm.
 3. Update every link: `web/.env.production`, `web/.env.example`, this README (Live box), `docs/DEMO_SCRIPT.md`, `scripts/seed-history.sh`.
 4. Redeploy the web app and run one full live demo (ask to join, helpers vote, pay, offer, settle).
+
+**Low-funds log:** when the demo account falls under 30 test GNOT (warning) or cannot send (out), the app pings `/api/lowfunds`, a tiny Vercel function (`deploy/api/lowfunds.js`, deployed as `api/lowfunds.js` next to the web app). Look for `DEMO_FUNDS_LOW` in the Vercel runtime logs. Run `scripts/demo-status.sh` any time to see balances and coverage, and top the demo account up from the deployer.
 
 ## Earlier versions
 
