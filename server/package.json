@@ -1,0 +1,10 @@
+{
+  "name": "rotara-server",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@gnolang/gno-js-client": "^4.1.0",
+    "@gnolang/tm2-js-client": "^4.0.0",
+    "@vercel/blob": "^2.0.0"
+  }
+}

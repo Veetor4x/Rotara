@@ -1,6 +1,6 @@
 #!/bin/bash
 # Gives the two demo helpers a public record on the live realm: Good saver (3 done, 0 missed) and Risky (1 done, 1 missed).
-# TESTNET ONLY. Run scripts/restore-keys.sh first (keys: good, risky, partner1, partner2), then fund each with ~6 GNOT
+# TESTNET ONLY. Run scripts/keys.sh first (keys: good, risky, partner1, partner2), then fund each with ~6 GNOT
 # (good and risky with ~20: they also pay for the demo circles they join).
 set -e
 export PATH=$PATH:/root/go/bin GOTOOLCHAIN=auto

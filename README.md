@@ -105,21 +105,22 @@ npm run dev
 
 Deploying under your own address: `scripts/set-namespace.sh <your g1 address>` rewrites the paths, then `gnokey maketx addpkg` the package and then the realm. On Onyx a new package becomes live a few seconds after upload. A deployed realm cannot be edited, so test locally first.
 
-## Demo helpers and keys (testnet only)
+## Demo money and helper accounts (testnet only, server side)
 
-The demo needs two helper accounts that act automatically: **Good saver** and **Risky**. Like the shared demo account, **their recovery phrases are shipped inside the web app on purpose** (`web/.env.production`) and are listed in `scripts/testnet-keys.env`. They only ever hold free testnet tokens. Do not use them anywhere real.
+The demo needs a shared **demo account** (it sends welcome money) and two helper accounts that act automatically: **Good saver** and **Risky**. **Their keys are secrets on the server** (Vercel environment variables `DEMO_MNEMONIC`, `GOOD_MNEMONIC`, `RISKY_MNEMONIC`, project "rotara", marked sensitive). They are **not in the repo and never reach the browser**. The web app only calls two server functions:
 
-Restore them in any new session without asking anyone: `scripts/restore-keys.sh` (recreates the keys `good`, `risky`, `partner1`, `partner2`, `demo` in a local gnokey keybase). `scripts/seed-history.sh` gives Good saver and Risky their public record on the realm. The deployer key is **not** in the repo: if it is lost, make a new testnet key, set the namespace and redeploy.
+- `/api/welcome`: sends the **$1.5** welcome money to a new tester (a throwaway test account, or a wallet such as Adena). Limits: **once per address**, **at most 3 per IP address per day**, and nothing when the demo account is low (it answers "low" and logs `DEMO_FUNDS_LOW` in the Vercel runtime logs). Limits are kept in a private Vercel Blob store.
+- `/api/demo`: the helpers act for a visitor's demo circle (create it, Risky asks to join, vote yes, pay, offer). They only touch circles called "Demo #…" that Good saver made, at most 10 demo circles per IP per day.
 
-If the shared demo account runs low, the app says so in a friendly message and points to https://faucet.gno.land. A tester costs about 1.55 test dollars (welcome money plus its network fee), and a guided demo costs the helpers about 1.25 more, mostly network storage fees. `scripts/demo-status.sh` prints the balances and how many testers they cover. Keep the demo account topped up from the deployer.
+The code is in `server/`. The keys only ever hold free testnet tokens. **Past commits (before this change) contained earlier testnet-only demo and helper keys. They are retired**: their funds were moved to new accounts and nothing uses them any more.
+
+`scripts/keys.sh new` makes fresh keys outside the repo (default `~/.rotara-secrets`), `scripts/keys.sh restore` re-adds them to a local keybase, and `scripts/seed-history.sh` gives Good saver and Risky their public record on the realm. The deployer key is **not** in the repo either: if a key is lost, make a new testnet key, update the Vercel secret and redeploy.
+
+A tester costs about 1.55 test dollars (welcome money plus its network fee), and a guided demo costs the helpers about 1.25 more, mostly network storage fees. `scripts/demo-status.sh` prints the balances and how many testers they cover. Keep the demo account topped up from the deployer.
 
 ## Demo account for judges (testnet only)
 
-Every new tester gets test money automatically. "Try with a test account" makes a throwaway account in your browser and sends it **1.5 play-GNOT** from a shared **testnet-only demo account**. Testers who connect their own wallet (for example Adena) get the same amount once if they have less than 0.6, and the app says "We sent you $1.5 test money to try Rotara." That amount covers the guided demo (about 0.6) plus a circle of your own (about 0.7). The demo account's recovery phrase is **shipped inside the web app on purpose** (`web/.env.production`). It only ever holds free testnet tokens, so anyone can use it and nothing of value can be lost.
-
-Limits so it cannot be drained: **once per address**, at most **1 retry** if nothing arrived, at most **8 welcomes per browser** (the counter survives "Reset demo"), and nothing is sent when the demo account is low (the app then shows a friendly message and points to https://faucet.gno.land). These limits live in the browser, so they stop accidents and loops, not a determined person; the real protection is that the account only holds free testnet money.
-
-Never use this key, or any key from this repo, anywhere real. No other keys are committed.
+Every new tester gets test money automatically. "Try with a test account" makes a throwaway account in your browser (its key stays in that browser) and asks the server for **1.5 play-GNOT**. Testers who connect their own wallet (for example Adena) get the same amount once if they have less than 0.6, and the app says "We sent you $1.5 test money to try Rotara." That covers the guided demo (about 0.6) plus a circle of your own (about 0.7). The browser also keeps its own caps (1 retry, 8 welcomes per browser, kept after "Reset demo"); the server limits above are the real protection. If the demo account is low, the app says so and points to https://faucet.gno.land.
 
 ## Design and credits
 
@@ -153,7 +154,8 @@ p/circle3/    rules package (deposits, deadlines, offers, voting, next circle) +
 r/rotara4/    realm (used by the app) + tests
 p/circle/, p/circle2/, r/rotara/, r/rotara3/   earlier versions (source kept, not used by the app)
 web/          React + TypeScript + Vite app
-scripts/      restore-keys.sh, seed-history.sh, set-namespace.sh, testnet-keys.env
+server/       Vercel functions: /api/welcome and /api/demo (keys are Vercel secrets)
+scripts/      keys.sh, seed-history.sh, demo-status.sh, set-namespace.sh
 docs/         demo video script, screenshots
 ```
 
@@ -162,9 +164,9 @@ docs/         demo video script, screenshots
 **Reset the demo on a device:** tap **?** (or **Reset demo** in the left sidebar on wide screens), then **Reset demo**, confirm. It clears this device's test account, names, photos and welcome cards. If the page is an old cached copy without that link, clear the site data for rotara4u.vercel.app in the browser settings.
 
 **Reseed fresh helpers** (so Good saver shows exactly "3 done · 0 missed" and Risky "1 done · 1 missed"): every demo adds one missed round to Risky, because the helpers are shared.
-1. Make two new testnet keys (`gnokey generate`), put them in `scripts/testnet-keys.env` (`GOOD_MNEMONIC`, `RISKY_MNEMONIC`) and in `web/.env.production` (`VITE_GOOD_MNEMONIC`, `VITE_RISKY_MNEMONIC`). Put their addresses in `web/src/contacts.ts` (`KNOWN`).
-2. `scripts/restore-keys.sh /tmp/seedkeys`, fund the new helpers (about 20 test GNOT each) from the deployer, move the old helpers' leftover funds back to the demo account.
-3. `SEEDKEYS=/tmp/seedkeys scripts/seed-history.sh` (about 8 minutes), then redeploy the web app.
+1. `scripts/keys.sh new` (fresh keys outside the repo). Put the new `GOOD_MNEMONIC` and `RISKY_MNEMONIC` into the Vercel secrets (project "rotara", production, sensitive) and their addresses into `web/src/contacts.ts` (`KNOWN`).
+2. Fund the new helpers (about 20 test GNOT each) from the deployer and move the old helpers' leftover funds to the new accounts.
+3. `SEEDKEYS=~/.rotara-secrets/kb scripts/seed-history.sh` (about 8 minutes), then redeploy the web app.
 
 **Plan for 17 Dec (final clean deploy):**
 1. After the last feature change, deploy a final clean realm (new path, for example `rotara5`) so its public page has no test circles.
@@ -172,7 +174,7 @@ docs/         demo video script, screenshots
 3. Update every link: `web/.env.production`, `web/.env.example`, this README (Live box), `docs/DEMO_SCRIPT.md`, `scripts/seed-history.sh`.
 4. Redeploy the web app and run one full live demo (ask to join, helpers vote, pay, offer, settle).
 
-**Low-funds log:** when the demo account falls under 30 test GNOT (warning) or cannot send (out), the app pings `/api/lowfunds`, a tiny Vercel function (`deploy/api/lowfunds.js`, deployed as `api/lowfunds.js` next to the web app). Look for `DEMO_FUNDS_LOW` in the Vercel runtime logs. Run `scripts/demo-status.sh` any time to see balances and coverage, and top the demo account up from the deployer.
+**Low-funds log:** when the demo account falls under 30 test GNOT (warning) or cannot send (out), the server functions write `DEMO_FUNDS_LOW` to the Vercel runtime logs. Run `scripts/demo-status.sh` any time to see balances and coverage, and top the demo account up from the deployer.
 
 ## Earlier versions
 

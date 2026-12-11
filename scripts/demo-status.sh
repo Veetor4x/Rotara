@@ -4,10 +4,10 @@
 export PATH=$PATH:/root/go/bin
 R=${RPC:-https://rpc.latest.testnets.gno.land:443}
 bal() { gnokey query "bank/balances/$1" -remote "$R" | grep -o '[0-9]*ugnot' | tr -d ugnot; }
-DEMO=g18q5kzj89qdq0rnq0v4k23sp7u6s73eafmrcfmr
+DEMO=g1je04mzm804s5y6p55nhepclj0h58afqd8j5j0x
 DEPLOYER=g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln
-GOOD=$(grep -o "g1thx8[a-z0-9]*" "$(dirname "$0")/../web/src/contacts.ts" | head -1)
-RISKY=$(grep -o "g1mvts[a-z0-9]*" "$(dirname "$0")/../web/src/contacts.ts" | head -1)
+GOOD=$(grep -o "g1zwkh[a-z0-9]*" "$(dirname "$0")/../web/src/contacts.ts" | head -1)
+RISKY=$(grep -o "g19693[a-z0-9]*" "$(dirname "$0")/../web/src/contacts.ts" | head -1)
 d=$(bal $DEMO); p=$(bal $DEPLOYER); g=$(bal $GOOD); r=$(bal $RISKY)
 python3 - "$d" "$p" "$g" "$r" <<'P'
 import sys

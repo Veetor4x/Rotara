@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
 import { friendlyError, getBalanceStrict, gnot, listCircles, type Circle } from './chain'
 import { loadContacts, saveContact, displayName, KNOWN, type Contact } from './contacts'
-import { CapError, connectDemo, DemoLowError, resetDemo, topUpFromDemo, UsedError, type Wallet } from './wallet'
+import { CapError, connectDemo, DemoLowError, IpError, resetDemo, topUpFromDemo, UsedError, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
 import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
 import { UGNOT, WELCOME_TEXT } from './config'
@@ -171,14 +171,14 @@ export default function App() {
 }
 
 function AddMoney({ address, kind, onDone, onSent }: { address: string; kind: 'adena' | 'demo'; onDone: () => void; onSent: () => void }) {
-  const [state, setState] = useState<'working' | 'low' | 'used' | 'cap' | 'error'>('working')
+  const [state, setState] = useState<'working' | 'low' | 'used' | 'cap' | 'ip' | 'error'>('working')
   const [tries, setTries] = useState(0)
   useEffect(() => {
     let live = true
     setState('working')
     topUpFromDemo(address)
       .then(() => { onSent(); onDone() })
-      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : e instanceof UsedError ? 'used' : e instanceof CapError ? 'cap' : 'error'))
+      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : e instanceof UsedError ? 'used' : e instanceof CapError ? 'cap' : e instanceof IpError ? 'ip' : 'error'))
     return () => { live = false }
   }, [address, tries]) // eslint-disable-line react-hooks/exhaustive-deps
   const faucet = <>Get some yourself at faucet.gno.land using this address: <code>{address}</code> <button className="btn small ghost" onClick={() => navigator.clipboard?.writeText(address)}>Copy</button></>
@@ -197,6 +197,12 @@ function AddMoney({ address, kind, onDone, onSent }: { address: string; kind: 'a
         <>
           <b>You have used your free test money.</b>
           <p className="hint">{kind === 'demo' ? 'Tap the ? button, then Reset demo, for a fresh test account.' : faucet}</p>
+        </>
+      )}
+      {state === 'ip' && (
+        <>
+          <b>Too many test accounts were made from your network today.</b>
+          <p className="hint">Please try again tomorrow. {faucet}</p>
         </>
       )}
       {state === 'cap' && (

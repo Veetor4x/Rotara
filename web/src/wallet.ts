@@ -1,7 +1,7 @@
 import { GnoWallet } from '@gnolang/gno-js-client'
 import { TransactionEndpoint } from '@gnolang/tm2-js-client'
 import { Bip39, Random } from '@cosmjs/crypto'
-import { BROWSER_CAP, CHAIN_ID, DEMO_MNEMONIC, LOW_WARN, REALM_PATH, TOP_UP, UGNOT } from './config'
+import { BROWSER_CAP, CHAIN_ID, REALM_PATH } from './config'
 import { providerP } from './chain'
 
 export type Wallet = {
@@ -105,65 +105,24 @@ export const welcomeDone = (a: string) => localStorage.getItem(doneKey(a)) === '
 export class UsedError extends Error { constructor() { super('welcome-used') } }
 export class CapError extends Error { constructor() { super('welcome-cap') } }
 
-// Tells the owner the demo account is low: browser console, plus a tiny beacon the host keeps in its logs.
-export function logLow(where: string, leftUgnot: number) {
-  console.error('[rotara] demo funds low:', where, (leftUgnot / UGNOT).toFixed(2))
-  const k = 'rtr.lowlog', now = Date.now()
-  if (now - Number(sessionStorage.getItem(k) || 0) < 60_000) return
-  sessionStorage.setItem(k, String(now))
-  try { navigator.sendBeacon(`/api/lowfunds?where=${encodeURIComponent(where)}&bal=${(leftUgnot / UGNOT).toFixed(2)}`) } catch { /* logging must never break the app */ }
-}
+export class IpError extends Error { constructor() { super('welcome-ip') } }
 
+// The welcome money comes from the server (/api/welcome). The demo account's key lives only on the server, never in this app.
+// The server enforces once per address, 3 per network address per day, and refuses when the demo account is low (and logs it).
 export async function topUpFromDemo(to: string): Promise<void> {
   if (welcomeDone(to) || topUpCount(to) >= 2) throw new UsedError() // once per address, 1 retry at most
   if (Number(localStorage.getItem(CAP_KEY) || 0) >= BROWSER_CAP) throw new CapError()
-  if (!DEMO_MNEMONIC) throw new DemoLowError()
-  const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
-  const p = await providerP
-  demo.connect(p)
-  const left = await p.getBalance(await demo.getAddress(), 'ugnot')
-  if (left < LOW_WARN) logLow(left < TOP_UP + 1_000_000 ? 'out' : 'warning', left)
-  if (left < TOP_UP + 1_000_000) throw new DemoLowError() // not the tester's fault: no attempt is counted
-  localStorage.setItem(topKey(to), String(topUpCount(to) + 1)) // count the attempt first: a slow reply must not allow a double send
+  localStorage.setItem(topKey(to), String(topUpCount(to) + 1)) // count the attempt first
   const done = () => { localStorage.setItem(doneKey(to), '1'); localStorage.setItem(CAP_KEY, String(Number(localStorage.getItem(CAP_KEY) || 0) + 1)) }
-  // Several visitors can arrive at once and share one sender, so retry a few times.
-  // Before each retry, check whether the money already arrived (a slow reply must never cause a double send).
-  const before = await p.getBalance(to, 'ugnot').catch(() => 0)
-  let last: unknown
-  for (let i = 0; i < 3; i++) {
-    try {
-      await demo.transferFunds(to, new Map([['ugnot', TOP_UP]]), TransactionEndpoint.BROADCAST_TX_COMMIT, {
-        gas_wanted: 10_000_000n,
-        gas_fee: `${FEE}ugnot`,
-      })
-      done()
-      return
-    } catch (e) {
-      last = e
-      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500))
-      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= before + TOP_UP) { done(); return }
-    }
-  }
-  throw last
-}
-
-// The shared demo account tops a helper up by `amount` test dollars only when it has under `min` (one demo needs less than that).
-export async function fundHelper(to: string, min = 0.4, amount = 0.6): Promise<void> {
-  const demo = await GnoWallet.fromMnemonic(DEMO_MNEMONIC)
-  const p = await providerP
-  demo.connect(p)
-  if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= min * UGNOT) return
-  const left = await p.getBalance(await demo.getAddress(), 'ugnot')
-  if (left < 3 * UGNOT) { logLow('helper', left); throw new DemoLowError() }
-  for (let i = 0; i < 3; i++) {
-    try {
-      await demo.transferFunds(to, new Map([['ugnot', Math.round(amount * UGNOT)]]), TransactionEndpoint.BROADCAST_TX_COMMIT, { gas_wanted: 10_000_000n, gas_fee: `${FEE}ugnot` })
-      return
-    } catch {
-      await new Promise((r) => setTimeout(r, 2500 + Math.random() * 2500))
-      if ((await p.getBalance(to, 'ugnot').catch(() => 0)) >= min * UGNOT) return
-    }
-  }
+  const r = await fetch('/api/welcome', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: to }) })
+  const j = (await r.json().catch(() => ({}))) as { status?: string }
+  if (j.status === 'sent') return done()
+  if (j.status === 'enough') return // already has enough to try: nothing to send
+  localStorage.setItem(topKey(to), String(Math.max(0, topUpCount(to) - (j.status === 'low' || j.status === 'ip' ? 1 : 0)))) // not the tester's fault
+  if (j.status === 'low') throw new DemoLowError()
+  if (j.status === 'used') { done(); throw new UsedError() }
+  if (j.status === 'ip') throw new IpError()
+  throw new Error('welcome failed')
 }
 
 // Clears everything this device remembers (test account, names, photos, welcome cards) and starts from zero.
