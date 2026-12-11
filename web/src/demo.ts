@@ -1,5 +1,5 @@
 import { UGNOT } from './config'
-import { getBalance } from './chain'
+import { getBalanceStrict } from './chain'
 import { DemoLowError, type Wallet } from './wallet'
 
 // Every "Open the demo circle" makes a brand-new circle with two testnet helpers. The helpers' keys live ONLY on the server
@@ -31,7 +31,7 @@ async function server(body: Record<string, unknown>): Promise<{ id?: number; sta
 }
 
 export async function startDemo(visitor: Wallet, step: (n: number) => void): Promise<number> {
-  if ((await getBalance(visitor.address)) < 0.4 * UGNOT) throw new DemoLowError()
+  if ((await getBalanceStrict(visitor.address)) < 0.4 * UGNOT) throw new DemoLowError()
   const who = { visitor: visitor.address }
   step(0)
   const { id } = await server({ action: 'create', ...who })

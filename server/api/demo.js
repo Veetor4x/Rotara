@@ -1,7 +1,7 @@
 // POST /api/demo {action, ...}: the demo helpers (Good saver, Risky) act for a visitor's demo circle.
 // The helpers' keys live only in Vercel environment variables. They only ever touch circles called "Demo #…"
 // that Good saver made, and at most 10 demo circles per IP per day.
-import { UG, REALM, again, balanceOf, callRealm, countPrefix, data, fundHelper, ipKey, isAddr, lowCheck, mark, reply, today, wallet } from './_lib.js'
+import { UG, REALM, again, isNetworkError, balanceOf, callRealm, countPrefix, data, fundHelper, ipKey, isAddr, lowCheck, mark, reply, today, wallet } from './_lib.js'
 
 const SHARE = 0.1 * UG
 const TAG = /^Demo #\d{3}$/
@@ -54,6 +54,7 @@ export default async function handler(req, res) {
     return reply(res, 400, { error: 'unknown action' })
   } catch (e) {
     console.log('demo error', String(e?.message).slice(0, 200))
+    if (isNetworkError(e)) return reply(res, 503, { status: 'slow', error: 'timeout' })
     return reply(res, e?.code === 403 ? 403 : e?.low ? 503 : 500, { error: String(e?.message).slice(0, 80), status: e?.low ? 'low' : undefined })
   }
 }

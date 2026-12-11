@@ -105,6 +105,7 @@ export const welcomeDone = (a: string) => localStorage.getItem(doneKey(a)) === '
 export class UsedError extends Error { constructor() { super('welcome-used') } }
 export class CapError extends Error { constructor() { super('welcome-cap') } }
 
+export class SlowError extends Error { constructor() { super('welcome-slow') } }
 export class IpError extends Error { constructor() { super('welcome-ip') } }
 
 // The welcome money comes from the server (/api/welcome). The demo account's key lives only on the server, never in this app.
@@ -114,8 +115,13 @@ export async function topUpFromDemo(to: string): Promise<void> {
   if (Number(localStorage.getItem(CAP_KEY) || 0) >= BROWSER_CAP) throw new CapError()
   localStorage.setItem(topKey(to), String(topUpCount(to) + 1)) // count the attempt first
   const done = () => { localStorage.setItem(doneKey(to), '1'); localStorage.setItem(CAP_KEY, String(Number(localStorage.getItem(CAP_KEY) || 0) + 1)) }
-  const r = await fetch('/api/welcome', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: to }) })
-  const j = (await r.json().catch(() => ({}))) as { status?: string }
+  const undo = () => localStorage.setItem(topKey(to), String(Math.max(0, topUpCount(to) - 1))) // not the tester's fault: does not count
+  let j: { status?: string } = {}
+  try {
+    const r = await fetch('/api/welcome', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address: to }), signal: AbortSignal.timeout(75000) })
+    j = (await r.json().catch(() => ({}))) as { status?: string }
+  } catch { undo(); throw new SlowError() }
+  if (j.status === 'slow') { undo(); throw new SlowError() }
   if (j.status === 'sent') return done()
   if (j.status === 'enough') return // already has enough to try: nothing to send
   localStorage.setItem(topKey(to), String(Math.max(0, topUpCount(to) - (j.status === 'low' || j.status === 'ip' ? 1 : 0)))) // not the tester's fault

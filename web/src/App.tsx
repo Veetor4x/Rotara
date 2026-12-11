@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { friendlyError, getBalanceStrict, gnot, listCircles, type Circle } from './chain'
+import { friendlyError, getBalanceStrict, gnot, isSlow, listCircles, SLOW_TEXT, subscribeSlow, type Circle } from './chain'
 import { loadContacts, saveContact, displayName, KNOWN, type Contact } from './contacts'
-import { CapError, connectDemo, DemoLowError, IpError, resetDemo, topUpFromDemo, UsedError, type Wallet } from './wallet'
+import { CapError, connectDemo, DemoLowError, IpError, resetDemo, SlowError, topUpFromDemo, UsedError, type Wallet } from './wallet'
 import { Balance, ContactPrompt, Icons } from './ui'
 import { burst, flyCoin, pulse, installClickSpark, sleep } from './bits'
 import { UGNOT, WELCOME_TEXT } from './config'
@@ -23,6 +23,7 @@ type Payout = { amount: number; addr: string; circleName: string }
 
 export default function App() {
   const hash = useHash()
+  const netSlow = useSyncExternalStore(subscribeSlow, isSlow)
   const [wallet, setWallet] = useState<Wallet | null>(null)
   const [circles, setCircles] = useState<Circle[]>([])
   const [loaded, setLoaded] = useState(false)
@@ -144,6 +145,7 @@ export default function App() {
           <div className="side-bal"><span className="chip">{gnot(balance)} <small>test money</small></span></div>
         </aside>
         <main className="page">
+          {netSlow && <div className="netslow" role="status">{SLOW_TEXT}</div>}
           {loaded && balReady && balance < UGNOT * (wallet.kind === 'demo' ? 0.3 : 0.6) && (
             <AddMoney address={wallet.address} kind={wallet.kind} onDone={refresh} onSent={() => say(`We sent you ${WELCOME_TEXT} test money to try Rotara.`)} />
           )}
@@ -171,20 +173,21 @@ export default function App() {
 }
 
 function AddMoney({ address, kind, onDone, onSent }: { address: string; kind: 'adena' | 'demo'; onDone: () => void; onSent: () => void }) {
-  const [state, setState] = useState<'working' | 'low' | 'used' | 'cap' | 'ip' | 'error'>('working')
+  const [state, setState] = useState<'working' | 'low' | 'used' | 'cap' | 'ip' | 'slow' | 'error'>('working')
   const [tries, setTries] = useState(0)
   useEffect(() => {
     let live = true
     setState('working')
     topUpFromDemo(address)
       .then(() => { onSent(); onDone() })
-      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : e instanceof UsedError ? 'used' : e instanceof CapError ? 'cap' : e instanceof IpError ? 'ip' : 'error'))
+      .catch((e) => live && setState(e instanceof DemoLowError ? 'low' : e instanceof UsedError ? 'used' : e instanceof CapError ? 'cap' : e instanceof IpError ? 'ip' : e instanceof SlowError ? 'slow' : 'error'))
     return () => { live = false }
   }, [address, tries]) // eslint-disable-line react-hooks/exhaustive-deps
   const faucet = <>Get some yourself at faucet.gno.land using this address: <code>{address}</code> <button className="btn small ghost" onClick={() => navigator.clipboard?.writeText(address)}>Copy</button></>
   return (
     <section className="panel note">
       {state === 'working' && <b>Getting you some test money…</b>}
+      {state === 'slow' && <><b>{SLOW_TEXT}</b><button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button></>}
       {state === 'error' && <><b>We could not add test money yet.</b><button className="btn small ghost" onClick={() => setTries(tries + 1)}>Try again</button></>}
       {state === 'low' && (
         <>

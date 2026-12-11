@@ -1,5 +1,5 @@
 import { GnoJSONRPCProvider } from '@gnolang/gno-js-client'
-import { REALM_PATH, RPC_URL, UGNOT } from './config'
+import { REALM_PATH, RPC_URLS, UGNOT } from './config'
 import { registerMembers } from './contacts'
 
 export type Member = {
@@ -37,22 +37,49 @@ export type Circle = {
   requests: Req[]
 }
 
-// The public node sometimes stalls a request: time out and retry instead of hanging.
+// The public nodes sometimes stall a request. Every read gets ~8 s; then the next official endpoint is tried
+// (same chain, different address). Sending a transaction is never repeated on another node.
 const withTimeout = <T,>(p: Promise<T>, ms: number) =>
   new Promise<T>((resolve, reject) => {
     const t = setTimeout(() => reject(new Error('timeout')), ms)
     p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
   })
-async function makeProvider(): Promise<GnoJSONRPCProvider> {
-  for (;;) {
+const NETWORK_DOWN = /timeout|network|econn|fetch|socket|abort|50\d|failed to connect/i
+export const isNetworkError = (e: unknown) => NETWORK_DOWN.test(e instanceof Error ? e.message : String(e))
+
+// "The test network is slow" flag, shown as a calm banner.
+let slow = false
+const slowSubs = new Set<() => void>()
+const setSlow = (v: boolean) => { if (slow !== v) { slow = v; slowSubs.forEach((f) => f()) } }
+export const subscribeSlow = (f: () => void) => { slowSubs.add(f); return () => { slowSubs.delete(f) } }
+export const isSlow = () => slow
+
+const made: Promise<GnoJSONRPCProvider>[] = []
+const providerAt = (i: number) => (made[i] ||= GnoJSONRPCProvider.create(RPC_URLS[i]))
+let active = 0
+async function viaProvider(prop: string, args: unknown[]): Promise<unknown> {
+  const send = /^(send|broadcast)/i.test(prop)
+  const order = send ? [active] : [active, ...RPC_URLS.map((_, i) => i).filter((i) => i !== active)]
+  let last: unknown
+  for (const i of order) {
     try {
-      return await withTimeout(GnoJSONRPCProvider.create(RPC_URL), 6000)
-    } catch {
-      await new Promise((r) => setTimeout(r, 500))
+      const p = (await providerAt(i)) as unknown as Record<string, (...a: unknown[]) => Promise<unknown>>
+      const r = await withTimeout(p[prop](...args), send ? 45000 : 8000)
+      active = i; setSlow(false)
+      return r
+    } catch (e) {
+      last = e
+      if (!isNetworkError(e)) { setSlow(false); throw e } // the node answered: a real answer, not a slow network
+      setSlow(true)
     }
   }
+  throw last
 }
-export const providerP = makeProvider()
+// One provider that quietly switches between the official endpoints.
+const resilient = new Proxy({} as GnoJSONRPCProvider, {
+  get: (_t, prop) => (typeof prop === 'string' && prop !== 'then' ? (...args: unknown[]) => viaProvider(prop, args) : undefined),
+})
+export const providerP: Promise<GnoJSONRPCProvider> = Promise.resolve(resilient)
 
 export async function listCircles(): Promise<Circle[]> {
   const out = await (await providerP).getRenderOutput(REALM_PATH, 'data')
@@ -124,9 +151,11 @@ const FRIENDLY: [string, string][] = [
   ['rejected', 'You cancelled that.'],
 ]
 
+export const SLOW_TEXT = 'The Gno test network is slow right now. Please try again in a few minutes.'
 export function friendlyError(e: unknown): string {
   const msg = (e instanceof Error ? e.message : String(e)).toLowerCase()
   for (const [needle, text] of FRIENDLY) if (msg.includes(needle)) return text
+  if (isNetworkError(e)) return SLOW_TEXT
   return 'Something went wrong. Please try again.'
 }
 

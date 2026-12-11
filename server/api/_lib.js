@@ -4,7 +4,8 @@ import { GnoWallet, GnoJSONRPCProvider } from '@gnolang/gno-js-client'
 import { TransactionEndpoint } from '@gnolang/tm2-js-client'
 import { del, list, put } from '@vercel/blob'
 
-export const RPC = 'https://rpc.latest.testnets.gno.land:443'
+// Official public endpoints for the same test network (onyx-1), tried in this order.
+export const RPCS = ['https://rpc.latest.testnets.gno.land:443', 'https://rpc.onyx.testnets.gno.land:443']
 export const REALM = process.env.REALM_PATH || 'gno.land/r/g16szvgnthna8ek6jq0gk3ymyqfrquhsk84ug4ln/rotara4'
 export const UG = 1_000_000
 export const FEE = 50_000
@@ -12,8 +13,37 @@ export const WELCOME = 1_500_000
 export const LOW_WARN = 30 * UG
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-let providerP
-export const provider = () => (providerP ||= GnoJSONRPCProvider.create(RPC))
+export const withTimeout = (p, ms) =>
+  new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('timeout')), ms)
+    p.then((v) => { clearTimeout(t); resolve(v) }, (e) => { clearTimeout(t); reject(e) })
+  })
+const NETWORK_DOWN = /timeout|network|econn|fetch|socket|abort|50\d|failed to connect/i
+export const isNetworkError = (e) => NETWORK_DOWN.test(String(e?.message ?? e))
+// One provider that quietly switches between the official endpoints. Reads get 9 s each;
+// sending a transaction is never repeated on another node.
+const made = []
+const providerAt = (i) => (made[i] ||= GnoJSONRPCProvider.create(RPCS[i]))
+let active = 0
+async function via(prop, args) {
+  const sending = /^(send|broadcast)/i.test(prop)
+  const order = sending ? [active] : [active, ...RPCS.map((_, i) => i).filter((i) => i !== active)]
+  let last
+  for (const i of order) {
+    try {
+      const p = await providerAt(i)
+      const r = await withTimeout(p[prop](...args), sending ? 30000 : 9000)
+      active = i
+      return r
+    } catch (e) {
+      last = e
+      if (!isNetworkError(e)) throw e
+    }
+  }
+  throw last
+}
+const resilient = new Proxy({}, { get: (_t, prop) => (typeof prop === 'string' && prop !== 'then' ? (...args) => via(prop, args) : undefined) })
+export const provider = () => Promise.resolve(resilient)
 export async function wallet(envName) {
   const m = process.env[envName]
   if (!m) throw new Error('missing ' + envName)
@@ -22,7 +52,7 @@ export async function wallet(envName) {
   return w
 }
 export async function balanceOf(addr) {
-  try { return await (await provider()).getBalance(addr, 'ugnot') } catch { return 0 } // an address the chain has not seen has no coins
+  try { return await (await provider()).getBalance(addr, 'ugnot') } catch (e) { if (isNetworkError(e)) throw e; return 0 } // an address the chain has not seen has no coins; a dead network is not "no coins"
 }
 export async function send(from, to, ugnot) {
   await from.transferFunds(to, new Map([['ugnot', ugnot]]), TransactionEndpoint.BROADCAST_TX_COMMIT, { gas_wanted: 10_000_000n, gas_fee: `${FEE}ugnot` })
@@ -64,6 +94,10 @@ const local = !!process.env.LOCAL_TEST_NO_STORE
 export async function countPrefix(prefix) {
   if (local) return [...mem].filter((k) => k.startsWith(prefix)).length
   return (await list({ prefix, limit: 100 })).blobs.length
+}
+export async function names(prefix) {
+  if (local) return [...mem].filter((k) => k.startsWith(prefix))
+  return (await list({ prefix, limit: 100 })).blobs.map((b) => b.pathname)
 }
 export const has = async (path) => (await countPrefix(path)) > 0
 export async function mark(path) {
